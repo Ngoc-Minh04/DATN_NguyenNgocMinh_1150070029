@@ -27,6 +27,8 @@ export class DlpService {
   private static checkLuhn(cardNumStr: string): boolean {
     const cleanNum = cardNumStr.replace(/\D/g, '');
     if (cleanNum.length < 13 || cleanNum.length > 19) return false;
+    if (/^(\d)\1+$/.test(cleanNum)) return false;
+    if (!/^(?:4\d{12}(?:\d{3})?|5[1-5]\d{14})$/.test(cleanNum)) return false;
 
     let sum = 0;
     let shouldDouble = false;
@@ -52,8 +54,14 @@ export class DlpService {
       return { isBlocked: false, violationCount: 0, reasons: [] };
     }
 
-    // 1. Quét Căn cước công dân
-    const cccdMatches = [...text.matchAll(this.CCCD_REGEX)];
+    // 1. Quét Căn cước công dân (12 số, mã tỉnh 001-096, loại bỏ dãy số lặp)
+    const cccdMatches = [...text.matchAll(this.CCCD_REGEX)]
+      .map((m) => m[1])
+      .filter((cccd) => {
+        if (/^(\d)\1{11}$/.test(cccd)) return false;
+        const province = parseInt(cccd.slice(0, 3), 10);
+        return province >= 1 && province <= 96;
+      });
     if (cccdMatches.length > 0) {
       reasons.push(`Phát hiện ${cccdMatches.length} số Căn cước công dân (CCCD) nhạy cảm.`);
     }

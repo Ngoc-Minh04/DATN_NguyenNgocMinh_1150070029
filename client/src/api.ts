@@ -19,8 +19,32 @@ export async function inspectDlpText(text: string) {
     return await res.json();
   } catch (err) {
     // Client-side fallback inspection if offline
-    const hasCccd = /(?:\D|^)(0\d{11})(?:\D|$)/.test(text);
-    const hasCard = /\b(?:\d[ -]*?){13,16}\b/.test(text);
+    const cccdMatches = [...text.matchAll(/(?:\D|^)(0\d{11})(?:\D|$)/g)]
+      .map((m) => m[1])
+      .filter((cccd) => {
+        if (/^(\d)\1{11}$/.test(cccd)) return false;
+        const province = parseInt(cccd.slice(0, 3), 10);
+        return province >= 1 && province <= 96;
+      });
+    const hasCccd = cccdMatches.length > 0;
+    const cardMatches = text.match(/\b(?:\d[ -]*?){13,16}\b/g) || [];
+    const hasCard = cardMatches.some((raw) => {
+      const clean = raw.replace(/\D/g, '');
+      if (/^(\d)\1+$/.test(clean)) return false;
+      if (!/^(?:4\d{12}(?:\d{3})?|5[1-5]\d{14})$/.test(clean)) return false;
+      let sum = 0;
+      let shouldDouble = false;
+      for (let i = clean.length - 1; i >= 0; i--) {
+        let digit = parseInt(clean.charAt(i), 10);
+        if (shouldDouble) {
+          digit *= 2;
+          if (digit > 9) digit -= 9;
+        }
+        sum += digit;
+        shouldDouble = !shouldDouble;
+      }
+      return sum % 10 === 0;
+    });
     const hasSecret = /CONFIDENTIAL|TOP SECRET|BẢO MẬT|TÀI LIỆU MẬT/i.test(text);
     const reasons: string[] = [];
     if (hasCccd) reasons.push('Phát hiện Căn cước công dân (CCCD) 12 chữ số.');

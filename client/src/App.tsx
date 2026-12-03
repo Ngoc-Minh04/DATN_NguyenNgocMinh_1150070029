@@ -116,7 +116,7 @@ export default function App() {
   ]);
 
   // Trạng thái Email
-  const [emails] = useState<EmailItem[]>([
+  const [emails, setEmails] = useState<EmailItem[]>([
     {
       id: 'em-1',
       sender: 'hr@internal.gov.vn',
@@ -141,6 +141,11 @@ export default function App() {
     },
   ]);
   const [selectedEmail, setSelectedEmail] = useState<EmailItem>(emails[0]);
+  const [isComposingEmail, setIsComposingEmail] = useState(false);
+  const [emailTo, setEmailTo] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [emailBlockedNotice, setEmailBlockedNotice] = useState<string | null>(null);
 
   // Trạng thái DLP File Sandbox
   const [fileAnalysis, setFileAnalysis] = useState<any>(null);
@@ -327,6 +332,69 @@ export default function App() {
     setAuditLogs([fileAudit, ...auditLogs]);
   };
 
+  // Gửi thư mới (kiểm tra DLP tiêu đề + nội dung)
+  const handleSendEmail = async () => {
+    if (!emailTo.trim() || !emailSubject.trim() || !emailBody.trim()) {
+      setEmailBlockedNotice('Vui lòng nhập đầy đủ người nhận, tiêu đề và nội dung thư.');
+      return;
+    }
+
+    const dlpCheck = await inspectDlpText(`${emailSubject}\n${emailBody}`);
+    if (dlpCheck.result?.isBlocked) {
+      const reasonsList = dlpCheck.result.reasons.join('; ');
+      setEmailBlockedNotice(
+        `Thư chưa được gửi do chứa thông tin hạn chế chia sẻ (${reasonsList}). Vui lòng chỉnh sửa trước khi gửi lại.`
+      );
+
+      const blockedAudit: AuditItem = {
+        id: `LOG-00${auditLogs.length + 1}`,
+        action: 'DLP_VIOLATION',
+        actionDisplay: 'Chặn rò rỉ dữ liệu',
+        user: 'nguyen.minh@internal.vn',
+        status: 'BLOCKED',
+        statusDisplay: 'Đã chặn',
+        ip: '127.0.0.1',
+        timestamp: new Date().toLocaleTimeString(),
+        details: `Chặn gửi thư tới ${emailTo}: ${dlpCheck.result.reasons[0]}`,
+      };
+      setAuditLogs([blockedAudit, ...auditLogs]);
+      return;
+    }
+
+    const newEmail: EmailItem = {
+      id: `em-${Date.now()}`,
+      sender: 'nguyen.minh@internal.vn',
+      recipient: emailTo.trim(),
+      subject: emailSubject.trim(),
+      body: emailBody.trim(),
+      spf: 'PASS',
+      dkim: 'PASS',
+      dmarc: 'PASS',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setEmails([newEmail, ...emails]);
+    setSelectedEmail(newEmail);
+    setIsComposingEmail(false);
+    setEmailTo('');
+    setEmailSubject('');
+    setEmailBody('');
+    setEmailBlockedNotice(null);
+
+    const emailAudit: AuditItem = {
+      id: `LOG-00${auditLogs.length + 1}`,
+      action: 'SEND_EMAIL',
+      actionDisplay: 'Gửi thư',
+      user: 'nguyen.minh@internal.vn',
+      status: 'SUCCESS',
+      statusDisplay: 'Thành công',
+      ip: '127.0.0.1',
+      timestamp: new Date().toLocaleTimeString(),
+      details: `Gửi thư tới ${newEmail.recipient} thành công`,
+    };
+    setAuditLogs([emailAudit, ...auditLogs]);
+  };
+
   // Lọc tin nhắn của cuộc trò chuyện đang chọn
   const currentMessages = messages.filter((m) => m.contactId === selectedContact.id);
 
@@ -442,7 +510,10 @@ export default function App() {
                   return (
                     <div
                       key={c.id}
-                      onClick={() => setSelectedContact(c)}
+                      onClick={() => {
+                        setSelectedContact(c);
+                        setSendBlockedNotice(null);
+                      }}
                       className={`p-3 rounded-lg cursor-pointer transition ${
                         isSelected
                           ? 'bg-blue-600/15 border border-blue-500/40 text-white'
@@ -628,19 +699,32 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-h-[640px] md:h-[720px]">
             {/* Cột 1: Danh sách Hộp thư */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
-              <div className="mb-3">
+              <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                   Hộp thư đến ({emails.length})
                 </h2>
+                <button
+                  onClick={() => {
+                    setIsComposingEmail(true);
+                    setEmailBlockedNotice(null);
+                  }}
+                  className="px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition"
+                >
+                  Soạn thư
+                </button>
               </div>
 
               <div className="space-y-2 flex-1 overflow-y-auto">
                 {emails.map((e) => (
                   <div
                     key={e.id}
-                    onClick={() => setSelectedEmail(e)}
+                    onClick={() => {
+                      setSelectedEmail(e);
+                      setIsComposingEmail(false);
+                      setEmailBlockedNotice(null);
+                    }}
                     className={`p-3.5 rounded-lg border cursor-pointer transition ${
-                      selectedEmail.id === e.id
+                      !isComposingEmail && selectedEmail.id === e.id
                         ? 'bg-blue-600/20 border-blue-500 text-white'
                         : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800/50'
                     }`}
@@ -653,9 +737,87 @@ export default function App() {
               </div>
             </div>
 
-            {/* Cột 2: Nội dung Thư chi tiết */}
+            {/* Cột 2: Soạn thư hoặc Nội dung Thư chi tiết */}
             <div className="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col">
-              <div className="border-b border-slate-800 pb-4 mb-4">
+              {isComposingEmail ? (
+                <div className="flex flex-col h-full space-y-4">
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 className="text-base font-bold text-white">Soạn thư mới</h3>
+                    <button
+                      onClick={() => {
+                        setIsComposingEmail(false);
+                        setEmailBlockedNotice(null);
+                      }}
+                      className="text-xs text-slate-400 hover:text-slate-200"
+                    >
+                      Hủy
+                    </button>
+                  </div>
+
+                  <div className="space-y-3 flex-1 flex flex-col">
+                    <input
+                      type="email"
+                      value={emailTo}
+                      onChange={(e) => {
+                        setEmailTo(e.target.value);
+                        if (emailBlockedNotice) setEmailBlockedNotice(null);
+                      }}
+                      placeholder="Người nhận (ví dụ: mai.tran@internal.gov.vn)"
+                      className="bg-slate-950 border border-slate-700 px-3.5 py-2 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                    />
+                    <input
+                      type="text"
+                      value={emailSubject}
+                      onChange={(e) => {
+                        setEmailSubject(e.target.value);
+                        if (emailBlockedNotice) setEmailBlockedNotice(null);
+                      }}
+                      placeholder="Tiêu đề thư"
+                      className="bg-slate-950 border border-slate-700 px-3.5 py-2 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                    />
+                    <textarea
+                      value={emailBody}
+                      onChange={(e) => {
+                        setEmailBody(e.target.value);
+                        if (emailBlockedNotice) setEmailBlockedNotice(null);
+                      }}
+                      placeholder="Nhập nội dung thư..."
+                      className="flex-1 min-h-[220px] bg-slate-950 border border-slate-700 p-3.5 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500 resize-none"
+                    />
+                  </div>
+
+                  {emailBlockedNotice && (
+                    <div className="p-3 bg-red-950/90 border border-red-500 rounded-lg flex items-start space-x-2 text-xs text-red-200">
+                      <ShieldAlert className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-semibold text-red-300 mb-0.5">Không thể gửi thư</p>
+                        <p className="leading-relaxed">{emailBlockedNotice}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+                    <button
+                      onClick={() => {
+                        setIsComposingEmail(false);
+                        setEmailBlockedNotice(null);
+                      }}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold transition"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      onClick={handleSendEmail}
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Gửi thư</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="border-b border-slate-800 pb-4 mb-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-white">{selectedEmail.subject}</h3>
                   <span className="text-xs text-slate-400">{selectedEmail.timestamp}</span>
@@ -708,6 +870,8 @@ export default function App() {
               <div className="flex-1 text-sm text-slate-200 leading-relaxed bg-slate-950/40 p-4 rounded-lg border border-slate-800 whitespace-pre-line">
                 {selectedEmail.body}
               </div>
+                </>
+              )}
             </div>
           </div>
         )}
