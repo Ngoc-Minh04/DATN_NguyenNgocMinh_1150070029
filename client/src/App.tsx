@@ -339,6 +339,11 @@ export default function App() {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTo.trim())) {
+      setEmailBlockedNotice('Địa chỉ email người nhận không đúng định dạng (ví dụ: ten@internal.gov.vn).');
+      return;
+    }
+
     const dlpCheck = await inspectDlpText(`${emailSubject}\n${emailBody}`);
     if (dlpCheck.result?.isBlocked) {
       const reasonsList = dlpCheck.result.reasons.join('; ');
@@ -988,12 +993,14 @@ export default function App() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
                 <p className="text-xs text-slate-400">Tổng số sự kiện</p>
-                <p className="text-2xl font-bold text-white mt-1">1,482</p>
+                <p className="text-2xl font-bold text-white mt-1">{auditLogs.length}</p>
               </div>
 
               <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
                 <p className="text-xs text-slate-400">Sự kiện DLP ngăn chặn</p>
-                <p className="text-2xl font-bold text-red-400 mt-1">37</p>
+                <p className="text-2xl font-bold text-red-400 mt-1">
+                  {auditLogs.filter((l) => l.status === 'BLOCKED').length}
+                </p>
               </div>
 
               <div className="p-4 bg-slate-900 border border-slate-800 rounded-xl">
@@ -1015,7 +1022,26 @@ export default function App() {
                   <span>Nhật ký kiểm toán</span>
                 </h3>
                 <button
-                  onClick={() => alert('Đã xuất báo cáo kiểm toán (audit_report_2026.csv)')}
+                  onClick={() => {
+                    const headers = ['Mã sự kiện', 'Thời gian', 'Hành động', 'Tác nhân', 'Trạng thái', 'Địa chỉ IP', 'Chi tiết kỹ thuật'];
+                    const rows = auditLogs.map((l) => [
+                      l.id,
+                      l.timestamp,
+                      `${l.actionDisplay} (${l.action})`,
+                      l.user,
+                      l.statusDisplay,
+                      l.ip,
+                      `"${l.details.replace(/"/g, '""')}"`,
+                    ]);
+                    const csv = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'audit_report_2026.csv';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
                   className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 rounded-lg transition"
                 >
                   Xuất báo cáo CSV
