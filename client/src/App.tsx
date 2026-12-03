@@ -15,7 +15,8 @@ import {
   Eye,
   EyeOff,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  LogOut
 } from 'lucide-react';
 import { checkServerHealth, inspectDlpText, inspectDlpFile } from './api';
 
@@ -79,6 +80,16 @@ export default function App() {
   const [showCiphertext, setShowCiphertext] = useState(false);
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
   const [showFileTechDetails, setShowFileTechDetails] = useState(false);
+
+  // Trạng thái Đăng nhập / Đăng xuất
+  const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
+  const [loginEmail, setLoginEmail] = useState('nguyen.minh@internal.vn');
+  const [loginPassword, setLoginPassword] = useState('Admin@2026');
+  const [loginOtp, setLoginOtp] = useState('');
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [failedLoginCount, setFailedLoginCount] = useState(0);
+  const [isAccountLocked, setIsAccountLocked] = useState(false);
 
   // Trạng thái liên hệ đang chọn
   const [selectedContact, setSelectedContact] = useState<Contact>(CONTACTS[0]);
@@ -400,8 +411,228 @@ export default function App() {
     setAuditLogs([emailAudit, ...auditLogs]);
   };
 
+  // Đăng xuất
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setLoginStep('credentials');
+    setLoginOtp('');
+    setLoginError(null);
+    const logoutAudit: AuditItem = {
+      id: `LOG-00${auditLogs.length + 1}`,
+      action: 'LOGOUT',
+      actionDisplay: 'Đăng xuất',
+      user: 'nguyen.minh@internal.vn',
+      status: 'SUCCESS',
+      statusDisplay: 'Thành công',
+      ip: '127.0.0.1',
+      timestamp: new Date().toLocaleTimeString(),
+      details: 'Người dùng đã đăng xuất khỏi hệ thống',
+    };
+    setAuditLogs([logoutAudit, ...auditLogs]);
+  };
+
+  // Đăng nhập bước 1: Email & Mật khẩu
+  const handleLoginStep1 = () => {
+    if (isAccountLocked) {
+      setLoginError('Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.');
+      return;
+    }
+    if (loginEmail.trim() !== 'nguyen.minh@internal.vn' || loginPassword !== 'Admin@2026') {
+      const nextCount = failedLoginCount + 1;
+      setFailedLoginCount(nextCount);
+      const locked = nextCount >= 5;
+      if (locked) setIsAccountLocked(true);
+
+      setLoginError(
+        locked
+          ? 'Đã nhập sai 5 lần. Tài khoản bị tạm khóa để bảo vệ.'
+          : `Email hoặc mật khẩu không đúng (sai ${nextCount}/5 lần).`
+      );
+      const failAudit: AuditItem = {
+        id: `LOG-00${auditLogs.length + 1}`,
+        action: locked ? 'ACCOUNT_LOCKED' : 'LOGIN',
+        actionDisplay: locked ? 'Khóa tài khoản' : 'Đăng nhập',
+        user: loginEmail.trim() || 'unknown',
+        status: locked ? 'BLOCKED' : 'FAILED',
+        statusDisplay: locked ? 'Đã chặn' : 'Thất bại',
+        ip: '127.0.0.1',
+        timestamp: new Date().toLocaleTimeString(),
+        details: locked ? 'Khóa tài khoản do nhập sai mật khẩu 5 lần' : 'Sai mật khẩu đăng nhập',
+      };
+      setAuditLogs([failAudit, ...auditLogs]);
+      return;
+    }
+    setFailedLoginCount(0);
+    setLoginError(null);
+    setLoginStep('otp');
+  };
+
+  // Đăng nhập bước 2: Mã 6 số (2FA)
+  const handleVerifyOtp = () => {
+    if (loginOtp.trim() !== '482910') {
+      setLoginError('Mã xác thực 6 số không đúng. Vui lòng thử lại.');
+      const otpFailAudit: AuditItem = {
+        id: `LOG-00${auditLogs.length + 1}`,
+        action: '2FA_VERIFY',
+        actionDisplay: 'Xác thực 2 bước',
+        user: loginEmail.trim(),
+        status: 'FAILED',
+        statusDisplay: 'Thất bại',
+        ip: '127.0.0.1',
+        timestamp: new Date().toLocaleTimeString(),
+        details: 'Nhập sai mã xác thực 2 bước 6 số',
+      };
+      setAuditLogs([otpFailAudit, ...auditLogs]);
+      return;
+    }
+    setLoginError(null);
+    setIsAuthenticated(true);
+    const loginAudit: AuditItem = {
+      id: `LOG-00${auditLogs.length + 1}`,
+      action: 'LOGIN',
+      actionDisplay: 'Đăng nhập',
+      user: loginEmail.trim(),
+      status: 'SUCCESS',
+      statusDisplay: 'Thành công',
+      ip: '127.0.0.1',
+      timestamp: new Date().toLocaleTimeString(),
+      details: 'Đăng nhập và xác thực 2 bước thành công',
+    };
+    setAuditLogs([loginAudit, ...auditLogs]);
+  };
+
   // Lọc tin nhắn của cuộc trò chuyện đang chọn
   const currentMessages = messages.filter((m) => m.contactId === selectedContact.id);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4 font-sans">
+        <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-xl">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-white">Cổng trao đổi nội bộ</h1>
+              <p className="text-xs text-slate-400">
+                {loginStep === 'credentials'
+                  ? 'Đăng nhập bằng tài khoản cơ quan'
+                  : 'Nhập mã xác thực 2 bước (6 số)'}
+              </p>
+            </div>
+          </div>
+
+          {loginStep === 'credentials' ? (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Email</label>
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => {
+                    setLoginEmail(e.target.value);
+                    if (loginError) setLoginError(null);
+                  }}
+                  className="w-full bg-slate-950 border border-slate-700 px-3.5 py-2.5 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Mật khẩu</label>
+                <input
+                  type="password"
+                  value={loginPassword}
+                  onChange={(e) => {
+                    setLoginPassword(e.target.value);
+                    if (loginError) setLoginError(null);
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleLoginStep1()}
+                  className="w-full bg-slate-950 border border-slate-700 px-3.5 py-2.5 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {loginError && (
+                <div className="p-2.5 bg-red-950/80 border border-red-500/60 rounded-lg text-xs text-red-200">
+                  {loginError}
+                </div>
+              )}
+
+              <button
+                onClick={handleLoginStep1}
+                className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition"
+              >
+                Tiếp tục
+              </button>
+
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Tài khoản mẫu: nguyen.minh@internal.vn / Admin@2026</span>
+                {isAccountLocked && (
+                  <button
+                    onClick={() => {
+                      setIsAccountLocked(false);
+                      setFailedLoginCount(0);
+                      setLoginError(null);
+                    }}
+                    className="text-blue-400 hover:underline"
+                  >
+                    Mở khóa
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">Mã xác thực 6 số</label>
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={loginOtp}
+                  onChange={(e) => {
+                    setLoginOtp(e.target.value);
+                    if (loginError) setLoginError(null);
+                  }}
+                  onKeyDown={(e) => e.key === 'Enter' && handleVerifyOtp()}
+                  placeholder="Nhập 6 chữ số..."
+                  className="w-full bg-slate-950 border border-slate-700 px-3.5 py-2.5 rounded-lg text-center font-mono text-lg tracking-widest text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
+              {loginError && (
+                <div className="p-2.5 bg-red-950/80 border border-red-500/60 rounded-lg text-xs text-red-200">
+                  {loginError}
+                </div>
+              )}
+
+              <button
+                onClick={handleVerifyOtp}
+                className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-semibold transition"
+              >
+                Xác nhận đăng nhập
+              </button>
+
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                <button
+                  onClick={() => setLoginOtp('482910')}
+                  className="text-blue-400 hover:underline"
+                >
+                  Điền mã mẫu (482910)
+                </button>
+                <button
+                  onClick={() => {
+                    setLoginStep('credentials');
+                    setLoginError(null);
+                  }}
+                  className="hover:text-slate-200"
+                >
+                  Quay lại
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -442,6 +673,13 @@ export default function App() {
                 <span>Đã xác thực 2 bước</span>
               </div>
             </div>
+            <button
+              onClick={handleLogout}
+              title="Đăng xuất"
+              className="ml-2 p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-lg transition"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </header>
