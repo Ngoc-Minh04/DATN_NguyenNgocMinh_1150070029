@@ -2027,21 +2027,6 @@ export default function App() {
                   className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
-              <div>
-                <label className="block text-slate-400 mb-1">Xác thực 2 bước (Google Authenticator)</label>
-                <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-lg space-y-2">
-                  <p className="text-[11px] text-slate-400">
-                    Khóa bí mật (Base32): <span className="font-mono text-emerald-400 font-semibold">{currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}</span>
-                  </p>
-                  <img
-                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-                      `otpauth://totp/CongTraoDoiNoiBo:${currentUser.email}?secret=${currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}&issuer=CongTraoDoiNoiBo`
-                    )}`}
-                    alt="QR 2FA"
-                    className="w-28 h-28 rounded bg-white p-1 mx-auto"
-                  />
-                </div>
-              </div>
             </div>
             <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
               <button
