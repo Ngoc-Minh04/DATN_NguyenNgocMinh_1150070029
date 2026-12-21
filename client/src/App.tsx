@@ -20,12 +20,13 @@ import {
 } from 'lucide-react';
 import { checkServerHealth, inspectDlpText, inspectDlpFile } from './api';
 
-// Kiểu dữ liệu liên hệ
+// Kiểu dữ liệu liên hệ / nhóm
 interface Contact {
   id: string;
   name: string;
   department: string;
   online: boolean;
+  isGroup?: boolean;
 }
 
 // Kiểu dữ liệu tin nhắn
@@ -47,11 +48,25 @@ interface EmailItem {
   id: string;
   sender: string;
   recipient: string;
+  cc?: string;
+  bcc?: string;
   subject: string;
   body: string;
+  isDraft?: boolean;
   spf: 'PASS' | 'FAIL';
   dkim: 'PASS' | 'FAIL';
   dmarc: 'PASS' | 'FAIL';
+  timestamp: string;
+}
+
+// Kiểu dữ liệu yêu cầu ngoại lệ DLP
+interface DlpExceptionRequest {
+  id: string;
+  channel: 'Tin nhắn' | 'Hộp thư';
+  requester: string;
+  content: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
   timestamp: string;
 }
 
@@ -72,6 +87,7 @@ const CONTACTS: Contact[] = [
   { id: 'mai', name: 'Trần Thị Mai', department: 'Phòng Kế toán - Tài chính', online: true },
   { id: 'hai', name: 'Lê Văn Hải', department: 'Phòng Tổ chức - Cán bộ', online: false },
   { id: 'triet', name: 'Dương Minh Triết', department: 'Phòng Công nghệ thông tin', online: false },
+  { id: 'group-security', name: 'Nhóm An toàn thông tin', department: 'Nhóm phòng ban (4 thành viên)', online: true, isGroup: true },
 ];
 
 export default function App() {
@@ -96,8 +112,10 @@ export default function App() {
 
   // Trạng thái Chat
   const [chatInput, setChatInput] = useState('');
+  const [chatSearch, setChatSearch] = useState('');
   const [dlpWarning, setDlpWarning] = useState<string[]>([]);
   const [sendBlockedNotice, setSendBlockedNotice] = useState<string | null>(null);
+  const [dlpExceptions, setDlpExceptions] = useState<DlpExceptionRequest[]>([]);
 
   const [messages, setMessages] = useState<Message[]>([
     {
@@ -154,8 +172,11 @@ export default function App() {
   const [selectedEmail, setSelectedEmail] = useState<EmailItem>(emails[0]);
   const [isComposingEmail, setIsComposingEmail] = useState(false);
   const [emailTo, setEmailTo] = useState('');
+  const [emailCc, setEmailCc] = useState('');
+  const [emailBcc, setEmailBcc] = useState('');
   const [emailSubject, setEmailSubject] = useState('');
   const [emailBody, setEmailBody] = useState('');
+  const [emailSearch, setEmailSearch] = useState('');
   const [emailBlockedNotice, setEmailBlockedNotice] = useState<string | null>(null);
 
   // Trạng thái DLP File Sandbox
@@ -381,6 +402,8 @@ export default function App() {
       id: `em-${Date.now()}`,
       sender: 'nguyen.minh@internal.vn',
       recipient: emailTo.trim(),
+      cc: emailCc.trim() || undefined,
+      bcc: emailBcc.trim() || undefined,
       subject: emailSubject.trim(),
       body: emailBody.trim(),
       spf: 'PASS',
@@ -393,6 +416,8 @@ export default function App() {
     setSelectedEmail(newEmail);
     setIsComposingEmail(false);
     setEmailTo('');
+    setEmailCc('');
+    setEmailBcc('');
     setEmailSubject('');
     setEmailBody('');
     setEmailBlockedNotice(null);
@@ -409,6 +434,67 @@ export default function App() {
       details: `Gửi thư tới ${newEmail.recipient} thành công`,
     };
     setAuditLogs([emailAudit, ...auditLogs]);
+  };
+
+  // Lưu bản nháp thư
+  const handleSaveDraft = () => {
+    const draftEmail: EmailItem = {
+      id: `draft-${Date.now()}`,
+      sender: 'nguyen.minh@internal.vn',
+      recipient: emailTo.trim() || '(Chưa nhập người nhận)',
+      cc: emailCc.trim() || undefined,
+      bcc: emailBcc.trim() || undefined,
+      subject: emailSubject.trim() || '(Thư nháp không tiêu đề)',
+      body: emailBody.trim(),
+      isDraft: true,
+      spf: 'PASS',
+      dkim: 'PASS',
+      dmarc: 'PASS',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+    setEmails([draftEmail, ...emails]);
+    setSelectedEmail(draftEmail);
+    setIsComposingEmail(false);
+    setEmailTo('');
+    setEmailCc('');
+    setEmailBcc('');
+    setEmailSubject('');
+    setEmailBody('');
+    setEmailBlockedNotice(null);
+  };
+
+  // Gửi yêu cầu phê duyệt ngoại lệ DLP
+  const handleRequestDlpException = (channel: 'Tin nhắn' | 'Hộp thư', content: string, reason: string) => {
+    const req: DlpExceptionRequest = {
+      id: `EXC-${dlpExceptions.length + 1}`,
+      channel,
+      requester: 'nguyen.minh@internal.vn',
+      content,
+      reason,
+      status: 'PENDING',
+      timestamp: new Date().toLocaleTimeString(),
+    };
+    setDlpExceptions([req, ...dlpExceptions]);
+    alert('Đã gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên.');
+  };
+
+  // Quản trị viên phê duyệt hoặc từ chối ngoại lệ DLP
+  const handleResolveException = (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    setDlpExceptions((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
+    );
+    const excAudit: AuditItem = {
+      id: `LOG-00${auditLogs.length + 1}`,
+      action: 'DLP_EXCEPTION',
+      actionDisplay: decision === 'APPROVED' ? 'Phê duyệt ngoại lệ DLP' : 'Từ chối ngoại lệ DLP',
+      user: 'nguyen.minh@internal.vn',
+      status: decision === 'APPROVED' ? 'SUCCESS' : 'BLOCKED',
+      statusDisplay: decision === 'APPROVED' ? 'Thành công' : 'Đã chặn',
+      ip: '127.0.0.1',
+      timestamp: new Date().toLocaleTimeString(),
+      details: `${decision === 'APPROVED' ? 'Phê duyệt' : 'Từ chối'} yêu cầu ngoại lệ ${id}`,
+    };
+    setAuditLogs([excAudit, ...auditLogs]);
   };
 
   // Đăng xuất
@@ -501,8 +587,20 @@ export default function App() {
     setAuditLogs([loginAudit, ...auditLogs]);
   };
 
-  // Lọc tin nhắn của cuộc trò chuyện đang chọn
-  const currentMessages = messages.filter((m) => m.contactId === selectedContact.id);
+  // Lọc tin nhắn của cuộc trò chuyện đang chọn (hỗ trợ tìm kiếm)
+  const currentMessages = messages.filter(
+    (m) =>
+      m.contactId === selectedContact.id &&
+      (!chatSearch.trim() || m.plainText.toLowerCase().includes(chatSearch.toLowerCase()))
+  );
+
+  const filteredEmails = emails.filter(
+    (e) =>
+      !emailSearch.trim() ||
+      e.subject.toLowerCase().includes(emailSearch.toLowerCase()) ||
+      e.sender.toLowerCase().includes(emailSearch.toLowerCase()) ||
+      e.body.toLowerCase().includes(emailSearch.toLowerCase())
+  );
 
   if (!isAuthenticated) {
     return (
@@ -826,18 +924,27 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Nút Chi tiết mã hóa / Quay lại tin nhắn */}
-                <button
-                  onClick={() => setShowCiphertext(!showCiphertext)}
-                  className={`flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-lg border transition ${
-                    showCiphertext
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-                      : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
-                  }`}
-                >
-                  {showCiphertext ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  <span>{showCiphertext ? 'Quay lại tin nhắn' : 'Chi tiết mã hóa'}</span>
-                </button>
+                {/* Ô tìm kiếm & Nút Chi tiết mã hóa */}
+                <div className="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    value={chatSearch}
+                    onChange={(e) => setChatSearch(e.target.value)}
+                    placeholder="Tìm tin nhắn..."
+                    className="hidden sm:block w-36 bg-slate-950 border border-slate-700 px-2.5 py-1 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    onClick={() => setShowCiphertext(!showCiphertext)}
+                    className={`flex items-center space-x-1.5 text-xs px-3 py-1.5 rounded-lg border transition ${
+                      showCiphertext
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                        : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                    }`}
+                  >
+                    {showCiphertext ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    <span>{showCiphertext ? 'Quay lại tin nhắn' : 'Chi tiết mã hóa'}</span>
+                  </button>
+                </div>
               </div>
 
               {/* Chat Messages Feed */}
@@ -891,6 +998,12 @@ export default function App() {
                   <div className="flex-1">
                     <p className="font-semibold text-red-300 mb-0.5">Không thể gửi tin nhắn</p>
                     <p className="leading-relaxed">{sendBlockedNotice}</p>
+                    <button
+                      onClick={() => handleRequestDlpException('Tin nhắn', chatInput, sendBlockedNotice)}
+                      className="mt-1.5 text-[11px] text-amber-300 hover:underline font-semibold"
+                    >
+                      Xin phê duyệt ngoại lệ gửi nội dung này
+                    </button>
                   </div>
                 </div>
               )}
@@ -957,8 +1070,18 @@ export default function App() {
                 </button>
               </div>
 
+              <div className="mb-3">
+                <input
+                  type="text"
+                  value={emailSearch}
+                  onChange={(e) => setEmailSearch(e.target.value)}
+                  placeholder="Tìm kiếm thư..."
+                  className="w-full bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+
               <div className="space-y-2 flex-1 overflow-y-auto">
-                {emails.map((e) => (
+                {filteredEmails.map((e) => (
                   <div
                     key={e.id}
                     onClick={() => {
@@ -972,7 +1095,14 @@ export default function App() {
                         : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800/50'
                     }`}
                   >
-                    <p className="text-xs font-semibold text-slate-400">{e.sender}</p>
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-slate-400">{e.sender}</p>
+                      {e.isDraft && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">
+                          Nháp
+                        </span>
+                      )}
+                    </div>
                     <p className="text-sm font-bold text-slate-200 mt-1 line-clamp-1">{e.subject}</p>
                     <p className="text-xs text-slate-400 mt-1 line-clamp-2 leading-relaxed">{e.body}</p>
                   </div>
@@ -1008,6 +1138,22 @@ export default function App() {
                       placeholder="Người nhận (ví dụ: mai.tran@internal.gov.vn)"
                       className="bg-slate-950 border border-slate-700 px-3.5 py-2 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
                     />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={emailCc}
+                        onChange={(e) => setEmailCc(e.target.value)}
+                        placeholder="CC (tùy chọn)"
+                        className="bg-slate-950 border border-slate-700 px-3.5 py-2 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                      />
+                      <input
+                        type="text"
+                        value={emailBcc}
+                        onChange={(e) => setEmailBcc(e.target.value)}
+                        placeholder="BCC (tùy chọn)"
+                        className="bg-slate-950 border border-slate-700 px-3.5 py-2 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500"
+                      />
+                    </div>
                     <input
                       type="text"
                       value={emailSubject}
@@ -1040,6 +1186,12 @@ export default function App() {
                   )}
 
                   <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+                    <button
+                      onClick={handleSaveDraft}
+                      className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 rounded-lg text-xs font-semibold transition"
+                    >
+                      Lưu nháp
+                    </button>
                     <button
                       onClick={() => {
                         setIsComposingEmail(false);
@@ -1112,6 +1264,31 @@ export default function App() {
               {/* Thân thư */}
               <div className="flex-1 text-sm text-slate-200 leading-relaxed bg-slate-950/40 p-4 rounded-lg border border-slate-800 whitespace-pre-line">
                 {selectedEmail.body}
+              </div>
+
+              <div className="mt-4 pt-3 border-t border-slate-800 flex items-center space-x-2">
+                <button
+                  onClick={() => {
+                    setIsComposingEmail(true);
+                    setEmailTo(selectedEmail.sender);
+                    setEmailSubject(`Re: ${selectedEmail.subject}`);
+                    setEmailBody(`\n\n--- Thư gốc ---\n${selectedEmail.body}`);
+                  }}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg transition"
+                >
+                  Trả lời
+                </button>
+                <button
+                  onClick={() => {
+                    setIsComposingEmail(true);
+                    setEmailTo('');
+                    setEmailSubject(`Fwd: ${selectedEmail.subject}`);
+                    setEmailBody(`\n\n--- Chuyển tiếp từ ${selectedEmail.sender} ---\n${selectedEmail.body}`);
+                  }}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg transition"
+                >
+                  Chuyển tiếp
+                </button>
               </div>
                 </>
               )}
@@ -1251,6 +1428,47 @@ export default function App() {
                 <p className="text-2xl font-bold text-emerald-400 mt-1">100%</p>
               </div>
             </div>
+
+            {/* Yêu cầu phê duyệt ngoại lệ DLP */}
+            {dlpExceptions.length > 0 && (
+              <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+                <h3 className="text-sm font-bold text-white mb-3">Yêu cầu phê duyệt ngoại lệ DLP ({dlpExceptions.length})</h3>
+                <div className="space-y-2.5">
+                  {dlpExceptions.map((ex) => (
+                    <div key={ex.id} className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+                      <div>
+                        <p className="font-semibold text-slate-200">
+                          [{ex.id}] {ex.channel} – {ex.requester}
+                        </p>
+                        <p className="text-slate-400 mt-0.5 line-clamp-1">{ex.reason}</p>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        {ex.status === 'PENDING' ? (
+                          <>
+                            <button
+                              onClick={() => handleResolveException(ex.id, 'APPROVED')}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-semibold"
+                            >
+                              Phê duyệt
+                            </button>
+                            <button
+                              onClick={() => handleResolveException(ex.id, 'REJECTED')}
+                              className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-white rounded font-semibold"
+                            >
+                              Từ chối
+                            </button>
+                          </>
+                        ) : (
+                          <span className={`px-2 py-0.5 rounded font-semibold ${ex.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+                            {ex.status === 'APPROVED' ? 'Đã phê duyệt' : 'Đã từ chối'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Bảng Nhật ký kiểm toán */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
