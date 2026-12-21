@@ -126,6 +126,7 @@ export default function App() {
   const [newAccRole, setNewAccRole] = useState<'USER' | 'ADMIN'>('USER');
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileName, setProfileName] = useState('');
+  const [profileOldPassword, setProfileOldPassword] = useState('');
   const [profilePassword, setProfilePassword] = useState('');
   const [editingAccount, setEditingAccount] = useState<DemoAccount | null>(null);
   const [editAccName, setEditAccName] = useState('');
@@ -787,6 +788,7 @@ export default function App() {
             <div
               onClick={() => {
                 setProfileName(currentUser.fullName);
+                setProfileOldPassword('');
                 setProfilePassword('');
                 setShowProfileModal(true);
               }}
@@ -1906,9 +1908,21 @@ export default function App() {
                 />
               </div>
               <div>
+                <label className="block text-slate-400 mb-1">Mật khẩu hiện tại (bắt buộc nếu đổi mật khẩu)</label>
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={profileOldPassword}
+                  onChange={(e) => setProfileOldPassword(e.target.value)}
+                  placeholder="Nhập mật khẩu hiện tại..."
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
                 <label className="block text-slate-400 mb-1">Mật khẩu mới (để trống nếu không đổi)</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   value={profilePassword}
                   onChange={(e) => setProfilePassword(e.target.value)}
                   placeholder="Nhập mật khẩu mới..."
@@ -1925,6 +1939,16 @@ export default function App() {
               </button>
               <button
                 onClick={() => {
+                  if (profilePassword.trim()) {
+                    if (profileOldPassword !== currentUser.password) {
+                      alert('Mật khẩu hiện tại không chính xác.');
+                      return;
+                    }
+                    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(profilePassword)) {
+                      alert('Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.');
+                      return;
+                    }
+                  }
                   const updatedName = profileName.trim() || currentUser.fullName;
                   const updatedPass = profilePassword.trim() || currentUser.password;
                   const updatedUser = { ...currentUser, fullName: updatedName, password: updatedPass };
