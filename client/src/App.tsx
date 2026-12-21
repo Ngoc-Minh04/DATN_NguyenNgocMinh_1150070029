@@ -825,9 +825,9 @@ export default function App() {
             TAB 1: TIN NHẮN
            ========================================================================= */}
         {activeTab === 'chat' && (
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 min-h-[640px] md:h-[720px]">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 sm:gap-6 md:h-[calc(100vh-155px)] min-h-[480px]">
             {/* Cột trái: Danh bạ */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col overflow-y-auto">
               <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
                 Danh bạ
               </h2>
@@ -1038,7 +1038,7 @@ export default function App() {
             TAB 2: HỘP THƯ
            ========================================================================= */}
         {activeTab === 'email' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-h-[640px] md:h-[720px]">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 md:h-[calc(100vh-155px)] min-h-[480px]">
             {/* Cột 1: Danh sách Hộp thư */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-3">
