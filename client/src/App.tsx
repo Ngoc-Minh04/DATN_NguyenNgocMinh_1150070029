@@ -117,32 +117,7 @@ export default function App() {
   const [sendBlockedNotice, setSendBlockedNotice] = useState<string | null>(null);
   const [dlpExceptions, setDlpExceptions] = useState<DlpExceptionRequest[]>([]);
 
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: '1',
-      contactId: 'mai',
-      sender: 'Trần Thị Mai',
-      role: 'Phòng Kế toán - Tài chính',
-      isMe: false,
-      plainText: 'Chào anh Minh, anh gửi giúp em bảng dự toán chi phí máy chủ tuần này nhé.',
-      cipherText: 'U2FsdGVkX1+vG3...x8Y0pZ9mK1bQv2wE4rT7yU9iO',
-      authTag: '8f7a2d3e1c4b5a6f',
-      iv: 'a1b2c3d4e5f6',
-      timestamp: '10:15',
-    },
-    {
-      id: '2',
-      contactId: 'mai',
-      sender: 'Nguyễn Ngọc Minh',
-      role: 'Quản trị viên',
-      isMe: true,
-      plainText: 'Anh gửi qua thư nội bộ rồi nhé, Mai.',
-      cipherText: '7a2f1b8c0e9d4a3b2c1f0e9d8c7b6a5f4e3d2c1b0a9f',
-      authTag: 'e4d3c2b1a0f9e8d7',
-      iv: '1234567890ab',
-      timestamp: '10:18',
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
 
   // Trạng thái Email
   const [emails, setEmails] = useState<EmailItem[]>([
