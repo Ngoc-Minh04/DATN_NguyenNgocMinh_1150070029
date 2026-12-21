@@ -202,31 +202,47 @@ export default function App() {
     }
   }, [messages]);
 
-  // Trạng thái Email
-  const [emails, setEmails] = useState<EmailItem[]>([
-    {
-      id: 'em-1',
-      sender: 'hr@internal.gov.vn',
-      recipient: 'minh.nguyen@internal.gov.vn',
-      subject: 'Thông báo chính sách an toàn thông tin quý 4/2026',
-      body: 'Tất cả cán bộ cần bật xác thực hai bước bằng ứng dụng tạo mã. Vui lòng không lưu thông tin định danh cá nhân trên thiết bị ngoài.',
-      spf: 'PASS',
-      dkim: 'PASS',
-      dmarc: 'PASS',
-      timestamp: '09:30 25/10/2026',
-    },
-    {
-      id: 'em-2',
-      sender: 'director@internal.gov.vn',
-      recipient: 'all-staff@internal.gov.vn',
-      subject: 'Kế hoạch triển khai hệ thống trao đổi thông tin bảo mật',
-      body: 'Khi tin nhắn chứa thông tin thuộc diện hạn chế chia sẻ, hệ thống sẽ chặn gửi. Thư và tài liệu được mã hóa khi lưu trữ.',
-      spf: 'PASS',
-      dkim: 'PASS',
-      dmarc: 'PASS',
-      timestamp: '08:00 25/10/2026',
-    },
-  ]);
+  // Trạng thái Email (lưu localStorage)
+  const [emails, setEmails] = useState<EmailItem[]>(() => {
+    const defaultEmails: EmailItem[] = [
+      {
+        id: 'em-1',
+        sender: 'hr@internal.gov.vn',
+        recipient: 'minh.nguyen@internal.gov.vn',
+        subject: 'Thông báo chính sách an toàn thông tin quý 4/2026',
+        body: 'Tất cả cán bộ cần bật xác thực hai bước bằng ứng dụng tạo mã. Vui lòng không lưu thông tin định danh cá nhân trên thiết bị ngoài.',
+        spf: 'PASS',
+        dkim: 'PASS',
+        dmarc: 'PASS',
+        timestamp: '09:30 25/10/2026',
+      },
+      {
+        id: 'em-2',
+        sender: 'director@internal.gov.vn',
+        recipient: 'all-staff@internal.gov.vn',
+        subject: 'Kế hoạch triển khai hệ thống trao đổi thông tin bảo mật',
+        body: 'Khi tin nhắn chứa thông tin thuộc diện hạn chế chia sẻ, hệ thống sẽ chặn gửi. Thư và tài liệu được mã hóa khi lưu trữ.',
+        spf: 'PASS',
+        dkim: 'PASS',
+        dmarc: 'PASS',
+        timestamp: '08:00 25/10/2026',
+      },
+    ];
+    try {
+      const saved = localStorage.getItem('datn_emails');
+      return saved ? JSON.parse(saved) : defaultEmails;
+    } catch {
+      return defaultEmails;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_emails', JSON.stringify(emails));
+    } catch {
+      // ignore storage errors
+    }
+  }, [emails]);
   const [selectedEmail, setSelectedEmail] = useState<EmailItem>(emails[0]);
   const [isComposingEmail, setIsComposingEmail] = useState(false);
   const [emailTo, setEmailTo] = useState('');
@@ -240,53 +256,69 @@ export default function App() {
   // Trạng thái DLP File Sandbox
   const [fileAnalysis, setFileAnalysis] = useState<any>(null);
 
-  // Trạng thái Audit Logs
-  const [auditLogs, setAuditLogs] = useState<AuditItem[]>([
-    {
-      id: 'LOG-001',
-      action: 'LOGIN',
-      actionDisplay: 'Đăng nhập',
-      user: 'nguyen.minh@internal.vn',
-      status: 'SUCCESS',
-      statusDisplay: 'Thành công',
-      ip: '192.168.1.105',
-      timestamp: '10:14:22',
-      details: 'Xác thực hai bước thành công',
-    },
-    {
-      id: 'LOG-002',
-      action: 'DLP_VIOLATION',
-      actionDisplay: 'Chặn rò rỉ dữ liệu',
-      user: 'duong.triet@internal.vn',
-      status: 'BLOCKED',
-      statusDisplay: 'Đã chặn',
-      ip: '192.168.1.112',
-      timestamp: '10:16:45',
-      details: 'Phát hiện số CCCD (12 chữ số) trong tin nhắn',
-    },
-    {
-      id: 'LOG-003',
-      action: 'DLP_FILE_BLOCKED',
-      actionDisplay: 'Chặn tệp không hợp lệ',
-      user: 'unknown_client',
-      status: 'BLOCKED',
-      statusDisplay: 'Đã chặn',
-      ip: '192.168.1.200',
-      timestamp: '10:20:01',
-      details: 'Chặn tệp PE/EXE giả mạo đuôi .pdf (Magic Bytes: 4D 5A)',
-    },
-    {
-      id: 'LOG-004',
-      action: 'SEND_MESSAGE',
-      actionDisplay: 'Gửi tin nhắn',
-      user: 'nguyen.minh@internal.vn',
-      status: 'SUCCESS',
-      statusDisplay: 'Thành công',
-      ip: '192.168.1.105',
-      timestamp: '10:25:30',
-      details: 'Mã hóa AES-256-GCM + bọc khóa phiên RSA-2048 thành công',
-    },
-  ]);
+  // Trạng thái Audit Logs (lưu localStorage)
+  const [auditLogs, setAuditLogs] = useState<AuditItem[]>(() => {
+    const defaultLogs: AuditItem[] = [
+      {
+        id: 'LOG-001',
+        action: 'LOGIN',
+        actionDisplay: 'Đăng nhập',
+        user: 'nguyen.minh@internal.vn',
+        status: 'SUCCESS',
+        statusDisplay: 'Thành công',
+        ip: '192.168.1.105',
+        timestamp: '10:14:22',
+        details: 'Xác thực hai bước thành công',
+      },
+      {
+        id: 'LOG-002',
+        action: 'DLP_VIOLATION',
+        actionDisplay: 'Chặn rò rỉ dữ liệu',
+        user: 'duong.triet@internal.vn',
+        status: 'BLOCKED',
+        statusDisplay: 'Đã chặn',
+        ip: '192.168.1.112',
+        timestamp: '10:16:45',
+        details: 'Phát hiện số CCCD (12 chữ số) trong tin nhắn',
+      },
+      {
+        id: 'LOG-003',
+        action: 'DLP_FILE_BLOCKED',
+        actionDisplay: 'Chặn tệp không hợp lệ',
+        user: 'unknown_client',
+        status: 'BLOCKED',
+        statusDisplay: 'Đã chặn',
+        ip: '192.168.1.200',
+        timestamp: '10:20:01',
+        details: 'Chặn tệp PE/EXE giả mạo đuôi .pdf (Magic Bytes: 4D 5A)',
+      },
+      {
+        id: 'LOG-004',
+        action: 'SEND_MESSAGE',
+        actionDisplay: 'Gửi tin nhắn',
+        user: 'nguyen.minh@internal.vn',
+        status: 'SUCCESS',
+        statusDisplay: 'Thành công',
+        ip: '192.168.1.105',
+        timestamp: '10:25:30',
+        details: 'Mã hóa AES-256-GCM + bọc khóa phiên RSA-2048 thành công',
+      },
+    ];
+    try {
+      const saved = localStorage.getItem('datn_audit_logs');
+      return saved ? JSON.parse(saved) : defaultLogs;
+    } catch {
+      return defaultLogs;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_audit_logs', JSON.stringify(auditLogs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [auditLogs]);
 
   // Kiểm tra sức khỏe máy chủ
   useEffect(() => {
