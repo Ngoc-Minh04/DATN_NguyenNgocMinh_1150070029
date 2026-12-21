@@ -505,6 +505,42 @@ export default function App() {
     setAuditLogs([fileAudit, ...auditLogs]);
   };
 
+  // Kiểm tra tệp thật tải lên từ máy tính
+  const handleRealFileUpload = async (file: File) => {
+    const buffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(buffer.slice(0, 4));
+    const magicHex = Array.from(bytes)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join(' ')
+      .toUpperCase();
+
+    const inspection = await inspectDlpFile(file);
+    const isBlocked = inspection.status === 403 || Boolean(inspection.data?.reasons?.length);
+
+    setFileAnalysis({
+      filename: file.name,
+      size: file.size,
+      type: isBlocked ? 'fake_exe' : 'valid_pdf',
+      magicHex: magicHex || '(Tệp rỗng)',
+      result: inspection,
+    });
+
+    const fileAudit: AuditItem = {
+      id: `LOG-00${auditLogs.length + 1}`,
+      action: isBlocked ? 'DLP_FILE_BLOCKED' : 'FILE_UPLOAD',
+      actionDisplay: isBlocked ? 'Chặn tệp không hợp lệ' : 'Tải tệp',
+      user: currentUser.email,
+      status: isBlocked ? 'BLOCKED' : 'SUCCESS',
+      statusDisplay: isBlocked ? 'Đã chặn' : 'Thành công',
+      ip: '127.0.0.1',
+      timestamp: new Date().toLocaleTimeString(),
+      details: isBlocked
+        ? `Chặn tệp ${file.name} (Magic Bytes: ${magicHex})`
+        : `Tải lên tệp ${file.name} hợp lệ`,
+    };
+    setAuditLogs([fileAudit, ...auditLogs]);
+  };
+
   // Gửi thư mới (kiểm tra DLP tiêu đề + nội dung)
   const handleSendEmail = async () => {
     if (!emailTo.trim() || !emailSubject.trim() || !emailBody.trim()) {
@@ -1543,6 +1579,23 @@ export default function App() {
                 <FileSearch className="w-5 h-5 text-blue-400" />
                 <span>Kiểm tra tệp</span>
               </h2>
+
+              {/* Chọn tệp từ máy tính */}
+              <div className="mt-4 p-3.5 bg-slate-950 border border-dashed border-slate-700 rounded-xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <p className="text-xs text-slate-300">Chọn tệp từ máy tính để kiểm tra chữ ký định dạng:</p>
+                <label className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold cursor-pointer text-center transition">
+                  Chọn tệp
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleRealFileUpload(file);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
 
               {/* Danh sách tệp mẫu */}
               <div className="mt-5">
