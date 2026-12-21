@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express';
+import crypto from 'node:crypto';
 import argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { authenticator } from 'otplib';
@@ -162,11 +163,18 @@ authRouter.post('/login', authRateLimiter, async (req: Request, res: Response): 
       return;
     }
 
-    // 4. Nếu không bật 2FA, cấp JWT token chính thức
+    // 4. Nếu không bật 2FA, cấp JWT token chính thức kèm jti quản lý phiên
+    const jti = crypto.randomUUID();
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, email: user.email, role: user.role, jti },
       ENV.JWT_SECRET,
       { expiresIn: ENV.JWT_EXPIRES_IN } as jwt.SignOptions
+    );
+
+    await dbPool.query(
+      `INSERT INTO user_sessions (user_id, jti, two_factor_verified, expires_at)
+       VALUES ($1, $2, FALSE, NOW() + INTERVAL '8 hours');`,
+      [user.id, jti]
     );
 
     await AuditService.recordLog({
@@ -207,8 +215,9 @@ authRouter.get('/2fa/setup', authenticateJwt, async (req: Request, res: Response
   try {
     const qrCodeImageUrl = await qrcode.toDataURL(otpauth);
 
-    // Lưu tạm secret vào DB (chờ xác nhận)
-    await dbPool.query(`UPDATE users SET two_factor_secret = $1 WHERE id = $2;`, [secret, userId]);
+    // Mã hóa TOTP secret trước khi lưu vào DB
+    const encryptedSecret = CryptoService.encryptSecret(secret, ENV.JWT_SECRET);
+    await dbPool.query(`UPDATE users SET two_factor_secret = $1 WHERE id = $2;`, [encryptedSecret, userId]);
 
     res.status(200).json({
       secret,
@@ -246,7 +255,8 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
     }
 
     const user = userRes.rows[0];
-    const isValid = authenticator.check(code, user.two_factor_secret);
+    const plainSecret = CryptoService.decryptSecret(user.two_factor_secret, ENV.JWT_SECRET);
+    const isValid = authenticator.check(code, plainSecret);
 
     if (!isValid) {
       await AuditService.recordLog({
@@ -264,11 +274,18 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
     // Kích hoạt chính thức cờ 2FA
     await dbPool.query(`UPDATE users SET two_factor_enabled = TRUE WHERE id = $1;`, [user.id]);
 
-    // Cấp JWT Token chính thức
+    // Cấp JWT Token chính thức kèm jti đã xác thực 2FA
+    const jti = crypto.randomUUID();
     const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
+      { id: user.id, email: user.email, role: user.role, jti },
       ENV.JWT_SECRET,
       { expiresIn: ENV.JWT_EXPIRES_IN } as jwt.SignOptions
+    );
+
+    await dbPool.query(
+      `INSERT INTO user_sessions (user_id, jti, two_factor_verified, expires_at)
+       VALUES ($1, $2, TRUE, NOW() + INTERVAL '8 hours');`,
+      [user.id, jti]
     );
 
     await AuditService.recordLog({
@@ -291,4 +308,36 @@ authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void
   } catch (error: any) {
     res.status(401).json({ message: 'Phiên xác thực đã hết hạn, vui lòng đăng nhập lại.', error: error.message });
   }
+});
+
+/**
+ * 5. ĐĂNG XUẤT & THU HỒI PHIÊN HIỆN TẠI (POST /api/v1/auth/logout)
+ */
+authRouter.post('/logout', authenticateJwt, async (req: Request, res: Response): Promise<void> => {
+  const jti = req.user?.jti;
+  const userId = req.user?.id;
+
+  if (jti) {
+    await dbPool.query(`UPDATE user_sessions SET is_revoked = TRUE WHERE jti = $1;`, [jti]);
+  }
+
+  await AuditService.recordLog({
+    userId: userId || null,
+    action: 'LOGOUT',
+    status: 'SUCCESS',
+    ipAddress: req.ip,
+    userAgent: req.headers['user-agent'],
+    details: { jti: jti || null, message: 'Đăng xuất và thu hồi phiên JWT thành công' },
+  });
+
+  res.status(200).json({ message: 'Đã đăng xuất và thu hồi phiên làm việc.' });
+});
+
+/**
+ * 6. THU HỒI TẤT CẢ PHIÊN ĐĂNG NHẬP CỦA TÀI KHOẢN (POST /api/v1/auth/sessions/revoke-all)
+ */
+authRouter.post('/sessions/revoke-all', authenticateJwt, async (req: Request, res: Response): Promise<void> => {
+  const userId = req.user!.id;
+  await dbPool.query(`UPDATE user_sessions SET is_revoked = TRUE WHERE user_id = $1;`, [userId]);
+  res.status(200).json({ message: 'Đã thu hồi toàn bộ phiên đăng nhập của tài khoản.' });
 });

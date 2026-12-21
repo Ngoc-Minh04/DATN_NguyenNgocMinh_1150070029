@@ -128,6 +128,15 @@ export class DlpService {
       );
     }
 
+    // 3. Quét nội dung văn bản đọc được bên trong tệp (txt, csv, json, pdf text stream...)
+    if (!isExecutable) {
+      const extractedText = buffer.toString('utf8').replace(/[^\x20-\x7E\u00C0-\u1EF9\s]/g, ' ');
+      const contentCheck = this.inspectText(extractedText);
+      if (contentCheck.isBlocked) {
+        reasons.push(...contentCheck.reasons.map((r) => `[Nội dung tệp] ${r}`));
+      }
+    }
+
     return {
       isBlocked: reasons.length > 0,
       violationCount: reasons.length,

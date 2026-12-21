@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS dlp_rules (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- 5. BẢNG NHẬT KÝ KIỂM TOÁN CHỐNG CHỐI BỎ (AUDIT LOGS - Append Only)
+-- 5. BẢNG NHẬT KÝ KIỂM TOÁN CHỐNG CHỐI BỎ (AUDIT LOGS - Append Only + Hash Chain)
 CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGSERIAL PRIMARY KEY,
     user_id UUID REFERENCES users(id) ON DELETE SET NULL,
@@ -86,7 +86,71 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     ip_address VARCHAR(45),
     user_agent TEXT,
     details JSONB,               -- Thông tin bổ sung (tên file vi phạm, rule DLP bị trigger, ...)
+    prev_hash VARCHAR(64),       -- SHA-256 của bản ghi liền trước
+    record_hash VARCHAR(64),     -- SHA-256(id/timestamp + user_id + action + status + details + prev_hash)
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Trigger bảo vệ tính bất biến ở tầng CSDL: chặn mọi thao tác UPDATE và DELETE trên audit_logs
+CREATE OR REPLACE FUNCTION prevent_audit_log_modification()
+RETURNS TRIGGER AS $$
+BEGIN
+    RAISE EXCEPTION 'Audit log is immutable (append-only): % is not allowed', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_prevent_audit_log_update_delete ON audit_logs;
+CREATE TRIGGER trg_prevent_audit_log_update_delete
+BEFORE UPDATE OR DELETE ON audit_logs
+FOR EACH ROW EXECUTE FUNCTION prevent_audit_log_modification();
+
+-- 6. BẢNG PHÒNG BAN (DEPARTMENTS)
+CREATE TABLE IF NOT EXISTS departments (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(30) UNIQUE NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 7. BẢNG PHIÊN ĐĂNG NHẬP & THU HỒI JWT (USER SESSIONS)
+CREATE TABLE IF NOT EXISTS user_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    jti VARCHAR(64) UNIQUE NOT NULL,
+    two_factor_verified BOOLEAN DEFAULT FALSE,
+    is_revoked BOOLEAN DEFAULT FALSE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 8. BẢNG TỆP ĐÍNH KÈM (ATTACHMENTS)
+CREATE TABLE IF NOT EXISTS attachments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    filename VARCHAR(255) NOT NULL,
+    mime_type VARCHAR(120),
+    size_bytes BIGINT NOT NULL,
+    sha256_checksum VARCHAR(64) NOT NULL,
+    dlp_status VARCHAR(20) DEFAULT 'PASSED',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 9. BẢNG NGƯỜI NHẬN THƯ (EMAIL RECIPIENTS - TO / CC / BCC)
+CREATE TABLE IF NOT EXISTS email_recipients (
+    id BIGSERIAL PRIMARY KEY,
+    email_id UUID NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+    recipient_email VARCHAR(255) NOT NULL,
+    recipient_type VARCHAR(10) NOT NULL CHECK (recipient_type IN ('TO', 'CC', 'BCC'))
+);
+
+-- 10. BẢNG LỊCH SỬ THAY ĐỔI CHÍNH SÁCH DLP (DLP RULE HISTORY)
+CREATE TABLE IF NOT EXISTS dlp_rule_history (
+    id BIGSERIAL PRIMARY KEY,
+    rule_id INT REFERENCES dlp_rules(id) ON DELETE SET NULL,
+    changed_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    change_type VARCHAR(20) NOT NULL CHECK (change_type IN ('CREATE', 'UPDATE', 'DISABLE')),
+    snapshot JSONB NOT NULL,
+    changed_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Index tối ưu truy vấn bảo mật & kiểm toán

@@ -1,5 +1,6 @@
 import { CryptoService } from './modules/security/crypto.service.js';
 import { DlpService } from './modules/security/dlp.service.js';
+import { AuditService } from './modules/audit/audit.service.js';
 import { authenticator } from 'otplib';
 
 function printHeader(title: string) {
@@ -119,6 +120,50 @@ async function runSecurityTestSuite() {
   const wrongToken = '999888';
   const isWrongMatch = authenticator.check(wrongToken, secret2fa);
   console.log(`4. Kiểm tra với mã ngẫu nhiên sai [ ${wrongToken} ]: ${isWrongMatch ? 'HỢP LỆ' : '🚫 TỪ CHỐI TRUY CẬP (SAI MÃ)'}`);
+
+  // =========================================================================
+  // TEST 5: ĐÁNH GIÁ PRECISION / RECALL / F1-SCORE CHO BỘ LỌC DLP
+  // =========================================================================
+  printHeader('BÀI TEST 5: ĐÁNH GIÁ PRECISION / RECALL / F1-SCORE (DLP)');
+  const dlpDataset: Array<{ text: string; expectedBlocked: boolean }> = [
+    { text: 'Số CCCD của nhân viên là 079199001234', expectedBlocked: true },
+    { text: 'Thẻ thanh toán 4532015112830366 cần đối soát', expectedBlocked: true },
+    { text: 'Tài liệu TOP SECRET gửi ban giám đốc', expectedBlocked: true },
+    { text: 'Bảng lương quý 4 BẢO MẬT nội bộ', expectedBlocked: true },
+    { text: 'Mã số 000000000000 là dãy số thử nghiệm', expectedBlocked: false },
+    { text: 'Dãy 0000000000000 không phải thẻ ngân hàng', expectedBlocked: false },
+    { text: 'Số điện thoại liên hệ 0912345678', expectedBlocked: false },
+    { text: 'Họp giao ban lúc 14h tại phòng họp 2', expectedBlocked: false },
+  ];
+
+  let tp = 0, fp = 0, tn = 0, fn = 0;
+  for (const sample of dlpDataset) {
+    const predicted = DlpService.inspectText(sample.text).isBlocked;
+    if (predicted && sample.expectedBlocked) tp++;
+    else if (predicted && !sample.expectedBlocked) fp++;
+    else if (!predicted && !sample.expectedBlocked) tn++;
+    else fn++;
+  }
+  const precision = tp + fp === 0 ? 0 : tp / (tp + fp);
+  const recall = tp + fn === 0 ? 0 : tp / (tp + fn);
+  const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
+  console.log(`   TP=${tp}, FP=${fp}, TN=${tn}, FN=${fn}`);
+  console.log(`   Precision=${(precision * 100).toFixed(2)}% | Recall=${(recall * 100).toFixed(2)}% | F1=${(f1 * 100).toFixed(2)}%`);
+
+  // =========================================================================
+  // TEST 6: MÃ HÓA TOTP SECRET & AUDIT LOG HASH CHAIN
+  // =========================================================================
+  printHeader('BÀI TEST 6: MÃ HÓA TOTP SECRET & AUDIT LOG HASH CHAIN');
+  const masterKey = 'test_master_secret_key_256bit';
+  const encryptedTotp = CryptoService.encryptSecret(secret2fa, masterKey);
+  const decryptedTotp = CryptoService.decryptSecret(encryptedTotp, masterKey);
+  console.log(`   TOTP secret mã hóa: ${encryptedTotp.substring(0, 32)}...`);
+  console.log(`   Giải mã khớp gốc  : ${decryptedTotp === secret2fa ? '✅ KHỚP' : '❌ LỖI'}`);
+
+  const h1 = AuditService.computeRecordHash({ action: 'LOGIN', status: 'SUCCESS', userId: 'u1' }, 'GENESIS');
+  const h2 = AuditService.computeRecordHash({ action: 'SEND_MESSAGE', status: 'SUCCESS', userId: 'u1' }, h1);
+  console.log(`   Hash bản ghi 1: ${h1.substring(0, 24)}...`);
+  console.log(`   Hash bản ghi 2: ${h2.substring(0, 24)}... (liên kết h1)`);
 
   console.log('\n' + '='.repeat(70));
   console.log('🎉 TẤT CẢ CÁC BÀI KIỂM THỬ BẢO MẬT ĐỀU ĐẠT CHUẨN YÊU CẦU ĐỀ CƯƠNG!');

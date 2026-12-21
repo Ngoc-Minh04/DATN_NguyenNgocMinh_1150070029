@@ -1,11 +1,13 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { ENV } from '../config/env.js';
+import { dbPool } from '../config/db.js';
 
 export interface AuthenticatedUser {
   id: string;
   email: string;
   role: 'USER' | 'ADMIN' | 'AUDITOR';
+  jti?: string;
 }
 
 declare global {
@@ -16,7 +18,7 @@ declare global {
   }
 }
 
-export function authenticateJwt(req: Request, res: Response, next: NextFunction): void {
+export async function authenticateJwt(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -28,6 +30,16 @@ export function authenticateJwt(req: Request, res: Response, next: NextFunction)
 
   try {
     const decoded = jwt.verify(token, ENV.JWT_SECRET) as AuthenticatedUser;
+    if (decoded.jti) {
+      const sessionRes = await dbPool.query(
+        `SELECT is_revoked FROM user_sessions WHERE jti = $1 LIMIT 1;`,
+        [decoded.jti]
+      );
+      if (sessionRes.rows[0]?.is_revoked) {
+        res.status(401).json({ message: 'Phiên đăng nhập đã bị thu hồi. Vui lòng đăng nhập lại.' });
+        return;
+      }
+    }
     req.user = decoded;
     next();
   } catch (error: any) {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { dbPool } from '../../config/db.js';
 
 export interface AuditLogEntry {
@@ -11,13 +12,37 @@ export interface AuditLogEntry {
 
 export class AuditService {
   /**
-   * Ghi log kiểm toán (Append-only) vào CSDL
+   * Tính SHA-256 hash cho một bản ghi audit log để tạo chuỗi bất biến (Hash Chain)
+   */
+  public static computeRecordHash(
+    entry: AuditLogEntry,
+    prevHash: string
+  ): string {
+    const payload = JSON.stringify({
+      userId: entry.userId || null,
+      action: entry.action,
+      status: entry.status,
+      ipAddress: entry.ipAddress || null,
+      details: entry.details || null,
+      prevHash,
+    });
+    return crypto.createHash('sha256').update(payload).digest('hex');
+  }
+
+  /**
+   * Ghi log kiểm toán (Append-only + Hash Chain) vào CSDL
    */
   public static async recordLog(entry: AuditLogEntry): Promise<void> {
     try {
+      const lastRes = await dbPool.query(
+        `SELECT record_hash FROM audit_logs ORDER BY id DESC LIMIT 1;`
+      );
+      const prevHash: string = lastRes.rows[0]?.record_hash || 'GENESIS';
+      const recordHash = this.computeRecordHash(entry, prevHash);
+
       const query = `
-        INSERT INTO audit_logs (user_id, action, status, ip_address, user_agent, details)
-        VALUES ($1, $2, $3, $4, $5, $6);
+        INSERT INTO audit_logs (user_id, action, status, ip_address, user_agent, details, prev_hash, record_hash)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
       `;
       const values = [
         entry.userId || null,
@@ -26,6 +51,8 @@ export class AuditService {
         entry.ipAddress || null,
         entry.userAgent || null,
         entry.details ? JSON.stringify(entry.details) : null,
+        prevHash,
+        recordHash,
       ];
       await dbPool.query(query, values);
     } catch (error: any) {

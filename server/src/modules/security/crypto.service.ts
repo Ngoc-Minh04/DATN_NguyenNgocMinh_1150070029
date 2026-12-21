@@ -94,4 +94,30 @@ export class CryptoService {
 
     return decrypted;
   }
+
+  /**
+   * Mã hóa chuỗi bí mật (ví dụ TOTP secret) trước khi lưu CSDL bằng AES-256-GCM
+   */
+  public static encryptSecret(plainSecret: string, masterSecret: string): string {
+    const key = crypto.createHash('sha256').update(masterSecret).digest();
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const enc = Buffer.concat([cipher.update(plainSecret, 'utf8'), cipher.final()]);
+    const tag = cipher.getAuthTag();
+    return `${iv.toString('hex')}:${tag.toString('hex')}:${enc.toString('hex')}`;
+  }
+
+  /**
+   * Giải mã chuỗi bí mật (ví dụ TOTP secret) từ CSDL
+   */
+  public static decryptSecret(storedSecret: string, masterSecret: string): string {
+    const parts = storedSecret.split(':');
+    if (parts.length !== 3) return storedSecret; // Tương thích ngược với secret cũ chưa mã hóa
+    const [ivHex, tagHex, encHex] = parts;
+    const key = crypto.createHash('sha256').update(masterSecret).digest();
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    const dec = Buffer.concat([decipher.update(Buffer.from(encHex, 'hex')), decipher.final()]);
+    return dec.toString('utf8');
+  }
 }
