@@ -14,12 +14,16 @@ const WORD_TO_DIGIT: Record<string, string> = {
   nam: '5', lam: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
 };
 
-function normalizeSpokenNumbers(text: string): string {
-  const noAccent = text
+function stripAccents(str: string): string {
+  return str
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/đ/g, 'd');
+}
+
+function normalizeSpokenNumbers(text: string): string {
+  const noAccent = stripAccents(text);
   const tokens = noAccent.split(/[^a-z0-9]+/).filter(Boolean);
   let out = '';
   for (const t of tokens) {
@@ -67,7 +71,7 @@ export async function inspectDlpText(text: string) {
       }
       return sum % 10 === 0;
     });
-    const hasSecret = /CONFIDENTIAL|TOP SECRET|BẢO MẬT|TÀI LIỆU MẬT/i.test(text);
+    const hasSecret = /confidential|top\s*secret|bao\s*mat|tai\s*lieu\s*mat|tuyet\s*mat|bang\s*luong/i.test(stripAccents(text));
     const reasons: string[] = [];
     if (hasCccd) reasons.push('Phát hiện Căn cước công dân (CCCD) 12 chữ số.');
     if (hasCard) reasons.push('Phát hiện số thẻ thanh toán (Visa/Mastercard).');

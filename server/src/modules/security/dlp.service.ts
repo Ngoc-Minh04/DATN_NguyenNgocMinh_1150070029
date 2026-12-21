@@ -101,11 +101,17 @@ export class DlpService {
       reasons.push(`Phát hiện ${validCardCount} số thẻ ngân hàng (Visa/Mastercard) hợp lệ.`);
     }
 
-    // 3. Quét Từ khóa nhạy cảm
+    // 3. Quét Từ khóa nhạy cảm (hỗ trợ cả có dấu và không dấu)
     const keywords = customKeywords || this.DEFAULT_SENSITIVE_KEYWORDS;
-    const lowerText = text.toLowerCase();
+    const stripAccents = (s: string) =>
+      s
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd');
+    const normalizedKeywordsText = stripAccents(text);
     for (const kw of keywords) {
-      if (lowerText.includes(kw.toLowerCase())) {
+      if (normalizedKeywordsText.includes(stripAccents(kw))) {
         reasons.push(`Phát hiện từ khóa cấm/nhạy cảm: "${kw}".`);
       }
     }
