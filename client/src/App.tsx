@@ -36,6 +36,8 @@ interface Contact {
 interface Message {
   id: string;
   contactId: string;
+  senderEmail?: string;
+  receiverEmail?: string;
   sender: string;
   role: string;
   isMe: boolean;
@@ -183,7 +185,22 @@ export default function App() {
   const [sendBlockedNotice, setSendBlockedNotice] = useState<string | null>(null);
   const [dlpExceptions, setDlpExceptions] = useState<DlpExceptionRequest[]>([]);
 
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = localStorage.getItem('datn_messages');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_messages', JSON.stringify(messages));
+    } catch {
+      // ignore storage errors
+    }
+  }, [messages]);
 
   // Trạng thái Email
   const [emails, setEmails] = useState<EmailItem[]>([
@@ -336,6 +353,8 @@ export default function App() {
     const newMsg: Message = {
       id: String(Date.now()),
       contactId: selectedContact.id,
+      senderEmail: currentUser.email,
+      receiverEmail: selectedContact.id,
       sender: currentUser.fullName,
       role: currentUser.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên',
       isMe: true,
@@ -663,12 +682,16 @@ export default function App() {
     setAuditLogs([loginAudit, ...auditLogs]);
   };
 
-  // Lọc tin nhắn của cuộc trò chuyện đang chọn (hỗ trợ tìm kiếm)
-  const currentMessages = messages.filter(
-    (m) =>
-      m.contactId === selectedContact.id &&
-      (!chatSearch.trim() || m.plainText.toLowerCase().includes(chatSearch.toLowerCase()))
-  );
+  // Lọc tin nhắn 2 chiều của cuộc trò chuyện đang chọn (hỗ trợ tìm kiếm)
+  const currentMessages = messages.filter((m) => {
+    const isGroup = selectedContact.id === 'group-security';
+    const belongsToConversation = isGroup
+      ? m.contactId === 'group-security'
+      : (m.senderEmail === currentUser.email && m.receiverEmail === selectedContact.id) ||
+        (m.senderEmail === selectedContact.id && m.receiverEmail === currentUser.email);
+    const matchesSearch = !chatSearch.trim() || m.plainText.toLowerCase().includes(chatSearch.toLowerCase());
+    return belongsToConversation && matchesSearch;
+  });
 
   const filteredEmails = emails.filter(
     (e) =>
@@ -1063,10 +1086,12 @@ export default function App() {
                     Chưa có tin nhắn nào với {selectedContact.name}. Hãy nhập tin nhắn bên dưới.
                   </div>
                 ) : (
-                  currentMessages.map((m) => (
+                  currentMessages.map((m) => {
+                    const isMine = m.senderEmail ? m.senderEmail === currentUser.email : m.isMe;
+                    return (
                     <div
                       key={m.id}
-                      className={`flex flex-col ${m.isMe ? 'items-end' : 'items-start'}`}
+                      className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                     >
                       <div className="flex items-center space-x-2 mb-1">
                         <span className="text-xs font-semibold text-slate-300">{m.sender}</span>
@@ -1075,7 +1100,7 @@ export default function App() {
 
                       <div
                         className={`max-w-lg p-3.5 rounded-xl text-sm ${
-                          m.isMe
+                          isMine
                             ? 'bg-blue-600 text-white rounded-br-none shadow-md shadow-blue-900/30'
                             : 'bg-slate-800 text-slate-100 rounded-bl-none border border-slate-700'
                         }`}
@@ -1096,7 +1121,8 @@ export default function App() {
                         )}
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -1574,7 +1600,8 @@ export default function App() {
                         )}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
