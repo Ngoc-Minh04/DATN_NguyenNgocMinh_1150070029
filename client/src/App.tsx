@@ -95,13 +95,63 @@ interface DemoAccount {
   initials: string;
   department: string;
   role: 'ADMIN' | 'USER';
+  totpSecret?: string;
   isLocked?: boolean;
 }
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
-  { email: 'nguyen.minh@internal.vn', password: 'Admin@2026', fullName: 'Nguyễn Ngọc Minh', initials: 'NM', department: 'Phòng Công nghệ thông tin', role: 'ADMIN' },
-  { email: 'mai.tran@internal.vn', password: 'User@2026', fullName: 'Trần Thị Mai', initials: 'TM', department: 'Phòng Kế toán - Tài chính', role: 'USER' },
+  { email: 'nguyen.minh@internal.vn', password: 'Admin@2026', fullName: 'Nguyễn Ngọc Minh', initials: 'NM', department: 'Phòng Công nghệ thông tin', role: 'ADMIN', totpSecret: 'JBSWY3DPEHPK3PXP' },
+  { email: 'mai.tran@internal.vn', password: 'User@2026', fullName: 'Trần Thị Mai', initials: 'TM', department: 'Phòng Kế toán - Tài chính', role: 'USER', totpSecret: 'KRSXG5CTMVRXEZLU' },
 ];
+
+// Xác thực TOTP chuẩn RFC 6238 (HMAC-SHA1, cửa sổ 30 giây) bằng Web Crypto API
+async function verifyTotpWeb(token: string, base32Secret: string): Promise<boolean> {
+  const cleanToken = token.trim();
+  if (!/^\d{6}$/.test(cleanToken)) return false;
+
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const cleaned = base32Secret.toUpperCase().replace(/=+$/, '').replace(/\s+/g, '');
+  let bits = '';
+  for (const ch of cleaned) {
+    const val = alphabet.indexOf(ch);
+    if (val === -1) continue;
+    bits += val.toString(2).padStart(5, '0');
+  }
+  const keyBytes = new Uint8Array(Math.floor(bits.length / 8));
+  for (let i = 0; i < keyBytes.length; i++) {
+    keyBytes[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2);
+  }
+
+  const cryptoKey = await window.crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign']
+  );
+
+  const epoch = Math.floor(Date.now() / 1000);
+  const currentStep = Math.floor(epoch / 30);
+
+  for (const offset of [-1, 0, 1]) {
+    const step = currentStep + offset;
+    const counter = new ArrayBuffer(8);
+    const view = new DataView(counter);
+    view.setUint32(0, Math.floor(step / 0x100000000));
+    view.setUint32(4, step >>> 0);
+
+    const hmac = new Uint8Array(await window.crypto.subtle.sign('HMAC', cryptoKey, counter));
+    const dynOffset = hmac[hmac.length - 1] & 0x0f;
+    const binary =
+      ((hmac[dynOffset] & 0x7f) << 24) |
+      ((hmac[dynOffset + 1] & 0xff) << 16) |
+      ((hmac[dynOffset + 2] & 0xff) << 8) |
+      (hmac[dynOffset + 3] & 0xff);
+    const otp = (binary % 1000000).toString().padStart(6, '0');
+    if (otp === cleanToken) return true;
+  }
+  return false;
+}
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'chat' | 'email' | 'dlp' | 'dashboard' | 'users'>('chat');
@@ -666,9 +716,12 @@ export default function App() {
     setLoginStep('otp');
   };
 
-  // Đăng nhập bước 2: Mã 6 số (2FA)
-  const handleVerifyOtp = () => {
-    if (loginOtp.trim() !== '482910') {
+  // Đăng nhập bước 2: Mã 6 số TOTP thật (RFC 6238)
+  const handleVerifyOtp = async () => {
+    const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
+    const secret = matched.totpSecret || 'JBSWY3DPEHPK3PXP';
+    const isValid = await verifyTotpWeb(loginOtp, secret);
+    if (!isValid) {
       setLoginError('Mã xác thực 6 số không đúng. Vui lòng thử lại.');
       const otpFailAudit: AuditItem = {
         id: `LOG-00${auditLogs.length + 1}`,
@@ -684,7 +737,6 @@ export default function App() {
       setAuditLogs([otpFailAudit, ...auditLogs]);
       return;
     }
-    const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     setCurrentUser(matched);
     const nextOther = accounts.find((a) => a.email !== matched.email && !a.isLocked);
     if (nextOther) {
@@ -1959,6 +2011,21 @@ export default function App() {
                   className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
                 />
               </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Xác thực 2 bước (Google Authenticator)</label>
+                <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-lg space-y-2">
+                  <p className="text-[11px] text-slate-400">
+                    Khóa bí mật (Base32): <span className="font-mono text-emerald-400 font-semibold">{currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}</span>
+                  </p>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                      `otpauth://totp/CongTraoDoiNoiBo:${currentUser.email}?secret=${currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}&issuer=CongTraoDoiNoiBo`
+                    )}`}
+                    alt="QR 2FA"
+                    className="w-28 h-28 rounded bg-white p-1 mx-auto"
+                  />
+                </div>
+              </div>
             </div>
             <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
               <button
@@ -2058,6 +2125,21 @@ export default function App() {
                   placeholder="Nhập mật khẩu mới..."
                   className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
                 />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Xác thực 2 bước (Google Authenticator)</label>
+                <div className="p-2.5 bg-slate-950 border border-slate-800 rounded-lg space-y-2">
+                  <p className="text-[11px] text-slate-400">
+                    Khóa bí mật (Base32): <span className="font-mono text-emerald-400 font-semibold">{currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}</span>
+                  </p>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                      `otpauth://totp/CongTraoDoiNoiBo:${currentUser.email}?secret=${currentUser.totpSecret || 'JBSWY3DPEHPK3PXP'}&issuer=CongTraoDoiNoiBo`
+                    )}`}
+                    alt="QR 2FA"
+                    className="w-28 h-28 rounded bg-white p-1 mx-auto"
+                  />
+                </div>
               </div>
             </div>
             <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
