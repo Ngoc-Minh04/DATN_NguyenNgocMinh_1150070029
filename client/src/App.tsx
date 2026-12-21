@@ -86,14 +86,6 @@ interface AuditItem {
   details: string;
 }
 
-const CONTACTS: Contact[] = [
-  { id: 'minh', name: 'Nguyễn Ngọc Minh', department: 'Phòng Công nghệ thông tin', online: true },
-  { id: 'mai', name: 'Trần Thị Mai', department: 'Phòng Kế toán - Tài chính', online: true },
-  { id: 'hai', name: 'Lê Văn Hải', department: 'Phòng Tổ chức - Cán bộ', online: false },
-  { id: 'triet', name: 'Dương Minh Triết', department: 'Phòng Công nghệ thông tin', online: false },
-  { id: 'group-security', name: 'Nhóm An toàn thông tin', department: 'Nhóm phòng ban (4 thành viên)', online: true, isGroup: true },
-];
-
 interface DemoAccount {
   email: string;
   password: string;
