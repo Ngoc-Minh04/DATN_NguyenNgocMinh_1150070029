@@ -256,8 +256,8 @@ export default function App() {
     const defaultEmails: EmailItem[] = [
       {
         id: 'em-1',
-        sender: 'hr@internal.gov.vn',
-        recipient: 'minh.nguyen@internal.gov.vn',
+        sender: 'nguyen.minh@internal.vn',
+        recipient: 'mai.tran@internal.vn',
         subject: 'Thông báo chính sách an toàn thông tin quý 4/2026',
         body: 'Tất cả cán bộ cần bật xác thực hai bước bằng ứng dụng tạo mã. Vui lòng không lưu thông tin định danh cá nhân trên thiết bị ngoài.',
         spf: 'PASS',
@@ -267,8 +267,8 @@ export default function App() {
       },
       {
         id: 'em-2',
-        sender: 'director@internal.gov.vn',
-        recipient: 'all-staff@internal.gov.vn',
+        sender: 'mai.tran@internal.vn',
+        recipient: 'nguyen.minh@internal.vn',
         subject: 'Kế hoạch triển khai hệ thống trao đổi thông tin bảo mật',
         body: 'Khi tin nhắn chứa thông tin thuộc diện hạn chế chia sẻ, hệ thống sẽ chặn gửi. Thư và tài liệu được mã hóa khi lưu trữ.',
         spf: 'PASS',
