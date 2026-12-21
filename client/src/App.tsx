@@ -1502,6 +1502,32 @@ export default function App() {
                 >
                   Chuyển tiếp
                 </button>
+                <button
+                  onClick={() => {
+                    if (!confirm('Xác nhận xóa thư này?')) return;
+                    const remaining = emails.filter((e) => e.id !== selectedEmail.id);
+                    setEmails(remaining);
+                    const nextVisible = filteredEmails.find((e) => e.id !== selectedEmail.id);
+                    if (nextVisible) setSelectedEmail(nextVisible);
+                    setAuditLogs([
+                      {
+                        id: `LOG-00${auditLogs.length + 1}`,
+                        action: 'DELETE_EMAIL',
+                        actionDisplay: 'Xóa thư',
+                        user: currentUser.email,
+                        status: 'SUCCESS',
+                        statusDisplay: 'Thành công',
+                        ip: '127.0.0.1',
+                        timestamp: new Date().toLocaleTimeString(),
+                        details: `Xóa thư "${selectedEmail.subject}"`,
+                      },
+                      ...auditLogs,
+                    ]);
+                  }}
+                  className="px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-xs font-semibold text-red-300 border border-red-500/30 rounded-lg transition ml-auto"
+                >
+                  Xóa
+                </button>
               </div>
                 </>
               )}
