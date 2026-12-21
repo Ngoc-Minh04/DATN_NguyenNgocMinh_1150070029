@@ -1982,6 +1982,15 @@ export default function App() {
                   value={editingAccount.totpSecret || 'Chưa cấp khóa riêng'}
                   className="w-full bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg font-mono text-emerald-400"
                 />
+                {editingAccount.totpSecret && (
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                      `otpauth://totp/CongTraoDoiNoiBo:${editingAccount.email}?secret=${editingAccount.totpSecret}&issuer=CongTraoDoiNoiBo`
+                    )}`}
+                    alt="QR 2FA"
+                    className="w-28 h-28 rounded bg-white p-1 mx-auto mt-2"
+                  />
+                )}
               </div>
               <div>
                 <label className="block text-slate-400 mb-1">Họ và tên</label>
