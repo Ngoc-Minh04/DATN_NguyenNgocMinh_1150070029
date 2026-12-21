@@ -1543,7 +1543,7 @@ export default function App() {
                   autoComplete="new-password"
                   value={newAccPassword}
                   onChange={(e) => setNewAccPassword(e.target.value)}
-                  placeholder="Mật khẩu (≥8 ký tự)"
+                  placeholder="Mật khẩu"
                   className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
                 />
                 <select
@@ -1623,15 +1623,78 @@ export default function App() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {accounts.map((acc) => (
-                  <div key={acc.email} className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-xs">
-                    <div>
-                      <p className="font-semibold text-slate-200">{acc.fullName}</p>
-                      <p className="text-slate-400">{acc.email}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{acc.department}</p>
+                  <div key={acc.email} className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-xs gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-200 truncate">{acc.fullName}</p>
+                      <p className="text-slate-400 truncate">{acc.email}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5 truncate">{acc.department}</p>
                     </div>
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                      {acc.role}
-                    </span>
+                    <div className="flex flex-col items-end space-y-1.5 shrink-0">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                        {acc.role}
+                      </span>
+                      <div className="flex items-center space-x-2 text-[11px]">
+                        <button
+                          onClick={() => {
+                            const updatedName = prompt('Nhập họ và tên mới:', acc.fullName);
+                            if (updatedName === null || !updatedName.trim()) return;
+                            const updatedDept = prompt('Nhập phòng ban mới:', acc.department) || acc.department;
+                            setAccounts((prev) =>
+                              prev.map((a) =>
+                                a.email === acc.email
+                                  ? { ...a, fullName: updatedName.trim(), department: updatedDept.trim() }
+                                  : a
+                              )
+                            );
+                            if (currentUser.email === acc.email) {
+                              setCurrentUser({ ...currentUser, fullName: updatedName.trim(), department: updatedDept.trim() });
+                            }
+                            setAuditLogs([
+                              {
+                                id: `LOG-00${auditLogs.length + 1}`,
+                                action: 'UPDATE_USER',
+                                actionDisplay: 'Cập nhật tài khoản',
+                                user: currentUser.email,
+                                status: 'SUCCESS',
+                                statusDisplay: 'Thành công',
+                                ip: '127.0.0.1',
+                                timestamp: new Date().toLocaleTimeString(),
+                                details: `Cập nhật thông tin ${acc.email}`,
+                              },
+                              ...auditLogs,
+                            ]);
+                          }}
+                          className="text-blue-400 hover:underline"
+                        >
+                          Sửa
+                        </button>
+                        {acc.email !== currentUser.email && (
+                          <button
+                            onClick={() => {
+                              if (!confirm(`Xác nhận xóa tài khoản ${acc.email}?`)) return;
+                              setAccounts((prev) => prev.filter((a) => a.email !== acc.email));
+                              setAuditLogs([
+                                {
+                                  id: `LOG-00${auditLogs.length + 1}`,
+                                  action: 'DELETE_USER',
+                                  actionDisplay: 'Xóa tài khoản',
+                                  user: currentUser.email,
+                                  status: 'SUCCESS',
+                                  statusDisplay: 'Thành công',
+                                  ip: '127.0.0.1',
+                                  timestamp: new Date().toLocaleTimeString(),
+                                  details: `Xóa tài khoản ${acc.email}`,
+                                },
+                                ...auditLogs,
+                              ]);
+                            }}
+                            className="text-red-400 hover:underline"
+                          >
+                            Xóa
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
