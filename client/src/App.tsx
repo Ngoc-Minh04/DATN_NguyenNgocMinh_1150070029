@@ -16,7 +16,9 @@ import {
   EyeOff,
   ChevronDown,
   ChevronUp,
-  LogOut
+  LogOut,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { checkServerHealth, inspectDlpText, inspectDlpFile } from './api';
 
@@ -92,6 +94,7 @@ const CONTACTS: Contact[] = [
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'chat' | 'email' | 'dlp' | 'dashboard'>('chat');
+  const [isDarkMode, setIsDarkMode] = useState(true);
   const [serverOnline, setServerOnline] = useState(false);
   const [showCiphertext, setShowCiphertext] = useState(false);
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
@@ -708,7 +711,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className={`min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans ${isDarkMode ? '' : 'light-theme'}`}>
       {/* 1. TOP HEADER */}
       <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center space-x-3">
@@ -724,6 +727,14 @@ export default function App() {
 
         {/* Server & User status badges */}
         <div className="flex items-center space-x-3">
+          <button
+            onClick={() => setIsDarkMode(!isDarkMode)}
+            title={isDarkMode ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            className="p-2 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 hover:text-white transition"
+          >
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
+          </button>
+
           <div className="flex items-center space-x-2 text-xs px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-800/80 border border-slate-700">
             <span
               className={`w-2 h-2 rounded-full ${

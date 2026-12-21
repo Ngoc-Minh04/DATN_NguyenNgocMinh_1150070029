@@ -23,3 +23,47 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #475569;
 }
+
+/* Chế độ giao diện sáng (Light Mode) */
+.light-theme {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+.light-theme .bg-slate-950,
+.light-theme .bg-slate-950\/40,
+.light-theme .bg-slate-950\/50,
+.light-theme .bg-slate-950\/60,
+.light-theme .bg-slate-950\/80 {
+  background-color: #f8fafc !important;
+}
+.light-theme .bg-slate-900,
+.light-theme .bg-slate-900\/80,
+.light-theme .bg-slate-900\/90 {
+  background-color: #ffffff !important;
+}
+.light-theme .bg-slate-800,
+.light-theme .bg-slate-800\/40,
+.light-theme .bg-slate-800\/50,
+.light-theme .bg-slate-800\/80 {
+  background-color: #e2e8f0 !important;
+}
+.light-theme .border-slate-800,
+.light-theme .border-slate-700,
+.light-theme .border-slate-700\/50 {
+  border-color: #cbd5e1 !important;
+}
+.light-theme .text-white,
+.light-theme .text-slate-100,
+.light-theme .text-slate-200 {
+  color: #0f172a !important;
+}
+.light-theme .text-slate-300 {
+  color: #334155 !important;
+}
+.light-theme .text-slate-400 {
+  color: #475569 !important;
+}
+.light-theme .bg-blue-600 .text-white,
+.light-theme .bg-blue-600 {
+  color: #ffffff !important;
+}
