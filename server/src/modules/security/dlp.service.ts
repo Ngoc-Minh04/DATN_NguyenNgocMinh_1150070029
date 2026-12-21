@@ -44,6 +44,27 @@ export class DlpService {
     return sum % 10 === 0;
   }
 
+  private static readonly WORD_TO_DIGIT: Record<string, string> = {
+    khong: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
+    nam: '5', lam: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
+  };
+
+  private static normalizeSpokenNumbers(text: string): string {
+    const noAccent = text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd');
+    const tokens = noAccent.split(/[^a-z0-9]+/).filter(Boolean);
+    let out = '';
+    for (const t of tokens) {
+      if (this.WORD_TO_DIGIT[t]) out += this.WORD_TO_DIGIT[t];
+      else if (/^\d+$/.test(t)) out += t;
+      else out += ' ';
+    }
+    return `${text} ${out}`;
+  }
+
   /**
    * Quét nội dung văn bản (Email subject/body, tin nhắn chat)
    */
@@ -54,8 +75,10 @@ export class DlpService {
       return { isBlocked: false, violationCount: 0, reasons: [] };
     }
 
+    const normalizedText = this.normalizeSpokenNumbers(text);
+
     // 1. Quét Căn cước công dân (12 số, mã tỉnh 001-096, loại bỏ dãy số lặp)
-    const cccdMatches = [...text.matchAll(this.CCCD_REGEX)]
+    const cccdMatches = [...normalizedText.matchAll(this.CCCD_REGEX)]
       .map((m) => m[1])
       .filter((cccd) => {
         if (/^(\d)\1{11}$/.test(cccd)) return false;
@@ -67,7 +90,7 @@ export class DlpService {
     }
 
     // 2. Quét Số thẻ ngân hàng (Regex + Luhn algorithm)
-    const cardMatches = text.match(this.CREDIT_CARD_REGEX) || [];
+    const cardMatches = normalizedText.match(this.CREDIT_CARD_REGEX) || [];
     let validCardCount = 0;
     for (const match of cardMatches) {
       if (this.checkLuhn(match)) {

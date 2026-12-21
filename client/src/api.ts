@@ -9,6 +9,27 @@ export async function checkServerHealth() {
   }
 }
 
+const WORD_TO_DIGIT: Record<string, string> = {
+  khong: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
+  nam: '5', lam: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
+};
+
+function normalizeSpokenNumbers(text: string): string {
+  const noAccent = text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+  const tokens = noAccent.split(/[^a-z0-9]+/).filter(Boolean);
+  let out = '';
+  for (const t of tokens) {
+    if (WORD_TO_DIGIT[t]) out += WORD_TO_DIGIT[t];
+    else if (/^\d+$/.test(t)) out += t;
+    else out += ' ';
+  }
+  return `${text} ${out}`;
+}
+
 export async function inspectDlpText(text: string) {
   try {
     const res = await fetch(`${API_BASE}/dlp/inspect/text`, {
@@ -19,7 +40,8 @@ export async function inspectDlpText(text: string) {
     return await res.json();
   } catch (err) {
     // Client-side fallback inspection if offline
-    const cccdMatches = [...text.matchAll(/(?:\D|^)(0\d{11})(?:\D|$)/g)]
+    const normalizedText = normalizeSpokenNumbers(text);
+    const cccdMatches = [...normalizedText.matchAll(/(?:\D|^)(0\d{11})(?:\D|$)/g)]
       .map((m) => m[1])
       .filter((cccd) => {
         if (/^(\d)\1{11}$/.test(cccd)) return false;
@@ -27,7 +49,7 @@ export async function inspectDlpText(text: string) {
         return province >= 1 && province <= 96;
       });
     const hasCccd = cccdMatches.length > 0;
-    const cardMatches = text.match(/\b(?:\d[ -]*?){13,16}\b/g) || [];
+    const cardMatches = normalizedText.match(/\b(?:\d[ -]*?){13,16}\b/g) || [];
     const hasCard = cardMatches.some((raw) => {
       const clean = raw.replace(/\D/g, '');
       if (/^(\d)\1+$/.test(clean)) return false;
