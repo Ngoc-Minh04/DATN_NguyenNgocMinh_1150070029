@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { Server as SocketIOServer } from 'socket.io';
+import jwt from 'jsonwebtoken';
 import { app } from './app.js';
 import { ENV } from './config/env.js';
 import { testDbConnection } from './config/db.js';
@@ -10,20 +11,37 @@ const httpServer = http.createServer(app);
 // Cấu hình Socket.io cho liên lạc tin nhắn thời gian thực
 export const io = new SocketIOServer(httpServer, {
   cors: {
-    origin: (origin, callback) => callback(null, true),
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : ['http://localhost:5173'],
     methods: ['GET', 'POST'],
     credentials: true,
   },
 });
 
-io.on('connection', (socket) => {
-  console.log(`[Socket.io] Client kết nối: ${socket.id}`);
+// Middleware xác thực JWT cho kết nối WebSocket
+io.use((socket, next) => {
+  const token = socket.handshake.auth?.token as string | undefined;
+  if (!token) {
+    return next(new Error('Thiếu JWT token xác thực kết nối.'));
+  }
+  try {
+    const decoded = jwt.verify(token, ENV.JWT_SECRET) as { id: string; email: string; role: string };
+    socket.data.user = decoded;
+    next();
+  } catch {
+    next(new Error('Token WebSocket không hợp lệ hoặc đã hết hạn.'));
+  }
+});
 
-  // Người dùng tham gia vào phòng chat cá nhân để nhận tin nhắn mã hóa
+io.on('connection', (socket) => {
+  const authUserId = socket.data.user?.id as string | undefined;
+  if (authUserId) {
+    socket.join(authUserId);
+  }
+
+  // Chỉ cho phép tham gia đúng room của chính user đã xác thực
   socket.on('join_user_room', (userId: string) => {
-    if (userId) {
-      socket.join(userId);
-      console.log(`[Socket.io] User ${userId} đã tham gia room riêng.`);
+    if (authUserId && userId === authUserId) {
+      socket.join(authUserId);
     }
   });
 

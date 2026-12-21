@@ -39,7 +39,8 @@ authRouter.post('/register', authRateLimiter, async (req: Request, res: Response
     // 3. Tự động sinh cặp khóa RSA-2048 cho người dùng phục vụ mã hóa lai
     const { publicKey, privateKey } = CryptoService.generateRsaKeyPair();
 
-    const assignedRole = role === 'ADMIN' ? 'ADMIN' : 'USER';
+    // Luôn ép mặc định quyền USER khi tự đăng ký (chống Privilege Escalation)
+    const assignedRole = 'USER';
 
     const insertResult = await dbPool.query(
       `INSERT INTO users (email, password_hash, full_name, role, rsa_public_key)
@@ -232,7 +233,7 @@ authRouter.get('/2fa/setup', authenticateJwt, async (req: Request, res: Response
 /**
  * 4. XÁC MINH VÀ KÍCH HOẠT 2FA HOẶC HOÀN TẤT ĐĂNG NHẬP BƯỚC 2 (POST /api/v1/auth/2fa/verify)
  */
-authRouter.post('/2fa/verify', async (req: Request, res: Response): Promise<void> => {
+authRouter.post('/2fa/verify', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { code, tempToken } = req.body;
 
   if (!code || !tempToken) {
