@@ -18,7 +18,8 @@ import {
   ChevronUp,
   LogOut,
   Sun,
-  Moon
+  Moon,
+  Users
 } from 'lucide-react';
 import { checkServerHealth, inspectDlpText, inspectDlpFile } from './api';
 
@@ -106,7 +107,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'chat' | 'email' | 'dlp' | 'dashboard'>('chat');
+  const [activeTab, setActiveTab] = useState<'chat' | 'email' | 'dlp' | 'dashboard' | 'users'>('chat');
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [serverOnline, setServerOnline] = useState(false);
   const [showCiphertext, setShowCiphertext] = useState(false);
@@ -576,7 +577,7 @@ export default function App() {
     }
     const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     setCurrentUser(matched);
-    if (matched.role !== 'ADMIN' && activeTab === 'dashboard') {
+    if (matched.role !== 'ADMIN' && (activeTab === 'dashboard' || activeTab === 'users')) {
       setActiveTab('chat');
     }
     setLoginError(null);
@@ -846,17 +847,30 @@ export default function App() {
         </button>
 
         {currentUser.role === 'ADMIN' && (
-          <button
-            onClick={() => setActiveTab('dashboard')}
-            className={`flex items-center space-x-2 px-3 sm:px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
-              activeTab === 'dashboard'
-                ? 'border-blue-500 text-blue-400 bg-slate-800/50'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            <span>Quản trị và nhật ký</span>
-          </button>
+          <>
+            <button
+              onClick={() => setActiveTab('users')}
+              className={`flex items-center space-x-2 px-3 sm:px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+                activeTab === 'users'
+                  ? 'border-blue-500 text-blue-400 bg-slate-800/50'
+                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              <span>Quản lý tài khoản</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('dashboard')}
+              className={`flex items-center space-x-2 px-3 sm:px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+                activeTab === 'dashboard'
+                  ? 'border-blue-500 text-blue-400 bg-slate-800/50'
+                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+              }`}
+            >
+              <Activity className="w-4 h-4" />
+              <span>Quản trị và nhật ký</span>
+            </button>
+          </>
         )}
       </nav>
 
@@ -1497,7 +1511,14 @@ export default function App() {
               </div>
             )}
 
-            {/* Quản lý & Cấp tài khoản mới */}
+          </div>
+        )}
+
+        {/* =========================================================================
+            TAB 5: QUẢN LÝ TÀI KHOẢN (CHỈ ADMIN)
+           ========================================================================= */}
+        {activeTab === 'users' && currentUser.role === 'ADMIN' && (
+          <div className="space-y-6">
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
               <h3 className="text-sm font-bold text-white">Quản lý và cấp tài khoản ({accounts.length})</h3>
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
@@ -1592,7 +1613,11 @@ export default function App() {
                 ))}
               </div>
             </div>
+          </div>
+        )}
 
+        {activeTab === 'dashboard' && (
+          <div className="space-y-6">
             {/* Bảng Nhật ký kiểm toán */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
