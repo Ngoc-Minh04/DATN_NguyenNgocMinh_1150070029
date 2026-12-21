@@ -127,6 +127,11 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [profilePassword, setProfilePassword] = useState('');
+  const [editingAccount, setEditingAccount] = useState<DemoAccount | null>(null);
+  const [editAccName, setEditAccName] = useState('');
+  const [editAccDept, setEditAccDept] = useState('Phòng Công nghệ thông tin');
+  const [editAccRole, setEditAccRole] = useState<'USER' | 'ADMIN'>('USER');
+  const [editAccPassword, setEditAccPassword] = useState('');
   const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
   const [loginEmail, setLoginEmail] = useState('nguyen.minh@internal.vn');
   const [loginPassword, setLoginPassword] = useState('Admin@2026');
@@ -1636,33 +1641,11 @@ export default function App() {
                       <div className="flex items-center space-x-2 text-[11px]">
                         <button
                           onClick={() => {
-                            const updatedName = prompt('Nhập họ và tên mới:', acc.fullName);
-                            if (updatedName === null || !updatedName.trim()) return;
-                            const updatedDept = prompt('Nhập phòng ban mới:', acc.department) || acc.department;
-                            setAccounts((prev) =>
-                              prev.map((a) =>
-                                a.email === acc.email
-                                  ? { ...a, fullName: updatedName.trim(), department: updatedDept.trim() }
-                                  : a
-                              )
-                            );
-                            if (currentUser.email === acc.email) {
-                              setCurrentUser({ ...currentUser, fullName: updatedName.trim(), department: updatedDept.trim() });
-                            }
-                            setAuditLogs([
-                              {
-                                id: `LOG-00${auditLogs.length + 1}`,
-                                action: 'UPDATE_USER',
-                                actionDisplay: 'Cập nhật tài khoản',
-                                user: currentUser.email,
-                                status: 'SUCCESS',
-                                statusDisplay: 'Thành công',
-                                ip: '127.0.0.1',
-                                timestamp: new Date().toLocaleTimeString(),
-                                details: `Cập nhật thông tin ${acc.email}`,
-                              },
-                              ...auditLogs,
-                            ]);
+                            setEditingAccount(acc);
+                            setEditAccName(acc.fullName);
+                            setEditAccDept(acc.department);
+                            setEditAccRole(acc.role);
+                            setEditAccPassword('');
                           }}
                           className="text-blue-400 hover:underline"
                         >
@@ -1784,6 +1767,119 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Modal sửa tài khoản (Admin) */}
+      {editingAccount && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <h3 className="text-sm font-bold text-white">Cập nhật tài khoản</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Email</label>
+                <input
+                  type="text"
+                  disabled
+                  value={editingAccount.email}
+                  className="w-full bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Họ và tên</label>
+                <input
+                  type="text"
+                  value={editAccName}
+                  onChange={(e) => setEditAccName(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Phòng ban</label>
+                <select
+                  value={editAccDept}
+                  onChange={(e) => setEditAccDept(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="Phòng Công nghệ thông tin">Phòng Công nghệ thông tin</option>
+                  <option value="Phòng Kế toán - Tài chính">Phòng Kế toán - Tài chính</option>
+                  <option value="Phòng Tổ chức - Cán bộ">Phòng Tổ chức - Cán bộ</option>
+                  <option value="Phòng Hành chính">Phòng Hành chính</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Vai trò</label>
+                <select
+                  value={editAccRole}
+                  onChange={(e) => setEditAccRole(e.target.value as 'USER' | 'ADMIN')}
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="USER">Nhân viên (USER)</option>
+                  <option value="ADMIN">Quản trị viên (ADMIN)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Đặt lại mật khẩu (để trống nếu giữ nguyên)</label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={editAccPassword}
+                  onChange={(e) => setEditAccPassword(e.target.value)}
+                  placeholder="Mật khẩu mới..."
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+              <button
+                onClick={() => setEditingAccount(null)}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold"
+              >
+                Hủy
+              </button>
+              <button
+                onClick={() => {
+                  if (!editAccName.trim()) {
+                    alert('Họ và tên không được để trống.');
+                    return;
+                  }
+                  if (editAccPassword && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(editAccPassword)) {
+                    alert('Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.');
+                    return;
+                  }
+                  const updated: DemoAccount = {
+                    ...editingAccount,
+                    fullName: editAccName.trim(),
+                    department: editAccDept,
+                    role: editAccRole,
+                    password: editAccPassword || editingAccount.password,
+                  };
+                  setAccounts((prev) => prev.map((a) => (a.email === editingAccount.email ? updated : a)));
+                  if (currentUser.email === editingAccount.email) {
+                    setCurrentUser(updated);
+                  }
+                  setAuditLogs([
+                    {
+                      id: `LOG-00${auditLogs.length + 1}`,
+                      action: 'UPDATE_USER',
+                      actionDisplay: 'Cập nhật tài khoản',
+                      user: currentUser.email,
+                      status: 'SUCCESS',
+                      statusDisplay: 'Thành công',
+                      ip: '127.0.0.1',
+                      timestamp: new Date().toLocaleTimeString(),
+                      details: `Cập nhật ${updated.email} (${updated.department} - ${updated.role})`,
+                    },
+                    ...auditLogs,
+                  ]);
+                  setEditingAccount(null);
+                }}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
+              >
+                Lưu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal đổi thông tin tài khoản cá nhân */}
       {showProfileModal && (
