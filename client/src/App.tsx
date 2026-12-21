@@ -113,9 +113,17 @@ export default function App() {
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
   const [showFileTechDetails, setShowFileTechDetails] = useState(false);
 
-  // Trạng thái Đăng nhập / Đăng xuất
+  // Trạng thái Đăng nhập / Đăng xuất & Quản lý tài khoản
+  const [accounts, setAccounts] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentUser, setCurrentUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
+  const [newAccName, setNewAccName] = useState('');
+  const [newAccEmail, setNewAccEmail] = useState('');
+  const [newAccPassword, setNewAccPassword] = useState('');
+  const [newAccRole, setNewAccRole] = useState<'USER' | 'ADMIN'>('USER');
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [profileName, setProfileName] = useState('');
+  const [profilePassword, setProfilePassword] = useState('');
   const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
   const [loginEmail, setLoginEmail] = useState('nguyen.minh@internal.vn');
   const [loginPassword, setLoginPassword] = useState('Admin@2026');
@@ -515,7 +523,7 @@ export default function App() {
       setLoginError('Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.');
       return;
     }
-    const matched = DEMO_ACCOUNTS.find(
+    const matched = accounts.find(
       (acc) => acc.email === loginEmail.trim() && acc.password === loginPassword
     );
     if (!matched) {
@@ -566,7 +574,7 @@ export default function App() {
       setAuditLogs([otpFailAudit, ...auditLogs]);
       return;
     }
-    const matched = DEMO_ACCOUNTS.find((acc) => acc.email === loginEmail.trim()) || DEMO_ACCOUNTS[0];
+    const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     setCurrentUser(matched);
     if (matched.role !== 'ADMIN' && activeTab === 'dashboard') {
       setActiveTab('chat');
@@ -661,33 +669,8 @@ export default function App() {
                 Tiếp tục
               </button>
 
-              <div className="pt-2 border-t border-slate-800 space-y-1.5 text-[11px] text-slate-400">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginEmail('nguyen.minh@internal.vn');
-                      setLoginPassword('Admin@2026');
-                      setLoginError(null);
-                    }}
-                    className="text-blue-400 hover:underline"
-                  >
-                    Admin: nguyen.minh@internal.vn
-                  </button>
-                  <span>|</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginEmail('mai.tran@internal.vn');
-                      setLoginPassword('User@2026');
-                      setLoginError(null);
-                    }}
-                    className="text-emerald-400 hover:underline"
-                  >
-                    Nhân viên: mai.tran@internal.vn
-                  </button>
-                </div>
-                {isAccountLocked && (
+              {isAccountLocked && (
+                <div className="pt-2 border-t border-slate-800 text-[11px]">
                   <button
                     onClick={() => {
                       setIsAccountLocked(false);
@@ -698,8 +681,8 @@ export default function App() {
                   >
                     Mở khóa tài khoản
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -793,14 +776,24 @@ export default function App() {
           </div>
 
           <div className="flex items-center space-x-2 pl-3 border-l border-slate-800">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600/30 border border-blue-500/50 flex items-center justify-center text-blue-400 font-semibold text-xs">
-              {currentUser.initials}
-            </div>
-            <div className="text-left text-xs hidden sm:block">
-              <p className="font-semibold text-slate-200">{currentUser.fullName}</p>
-              <div className="flex items-center space-x-1 text-[10px] text-emerald-400">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>{currentUser.role === 'ADMIN' ? 'Quản trị viên · 2FA' : 'Nhân viên · 2FA'}</span>
+            <div
+              onClick={() => {
+                setProfileName(currentUser.fullName);
+                setProfilePassword('');
+                setShowProfileModal(true);
+              }}
+              title="Bấm để đổi thông tin tài khoản"
+              className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition"
+            >
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600/30 border border-blue-500/50 flex items-center justify-center text-blue-400 font-semibold text-xs">
+                {currentUser.initials}
+              </div>
+              <div className="text-left text-xs hidden sm:block">
+                <p className="font-semibold text-slate-200">{currentUser.fullName}</p>
+                <div className="flex items-center space-x-1 text-[10px] text-emerald-400">
+                  <CheckCircle2 className="w-3 h-3" />
+                  <span>{currentUser.role === 'ADMIN' ? 'Quản trị viên · 2FA' : 'Nhân viên · 2FA'}</span>
+                </div>
               </div>
             </div>
             <button
@@ -1504,6 +1497,102 @@ export default function App() {
               </div>
             )}
 
+            {/* Quản lý & Cấp tài khoản mới */}
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
+              <h3 className="text-sm font-bold text-white">Quản lý và cấp tài khoản ({accounts.length})</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                <input
+                  type="text"
+                  value={newAccName}
+                  onChange={(e) => setNewAccName(e.target.value)}
+                  placeholder="Họ và tên"
+                  className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="email"
+                  value={newAccEmail}
+                  onChange={(e) => setNewAccEmail(e.target.value)}
+                  placeholder="Email cơ quan"
+                  className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+                <input
+                  type="password"
+                  value={newAccPassword}
+                  onChange={(e) => setNewAccPassword(e.target.value)}
+                  placeholder="Mật khẩu ban đầu"
+                  className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                />
+                <select
+                  value={newAccRole}
+                  onChange={(e) => setNewAccRole(e.target.value as 'USER' | 'ADMIN')}
+                  className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="USER">Nhân viên (USER)</option>
+                  <option value="ADMIN">Quản trị viên (ADMIN)</option>
+                </select>
+                <button
+                  onClick={() => {
+                    if (!newAccName.trim() || !newAccEmail.trim() || !newAccPassword.trim()) {
+                      alert('Vui lòng nhập đầy đủ họ tên, email và mật khẩu.');
+                      return;
+                    }
+                    if (accounts.some((a) => a.email === newAccEmail.trim())) {
+                      alert('Email này đã tồn tại.');
+                      return;
+                    }
+                    const initials = newAccName
+                      .trim()
+                      .split(/\s+/)
+                      .slice(-2)
+                      .map((w) => w[0]?.toUpperCase() || '')
+                      .join('') || 'NV';
+                    const created: DemoAccount = {
+                      email: newAccEmail.trim(),
+                      password: newAccPassword,
+                      fullName: newAccName.trim(),
+                      initials,
+                      role: newAccRole,
+                    };
+                    setAccounts([...accounts, created]);
+                    setAuditLogs([
+                      {
+                        id: `LOG-00${auditLogs.length + 1}`,
+                        action: 'CREATE_USER',
+                        actionDisplay: 'Cấp tài khoản mới',
+                        user: currentUser.email,
+                        status: 'SUCCESS',
+                        statusDisplay: 'Thành công',
+                        ip: '127.0.0.1',
+                        timestamp: new Date().toLocaleTimeString(),
+                        details: `Cấp tài khoản ${created.email} (${created.role})`,
+                      },
+                      ...auditLogs,
+                    ]);
+                    setNewAccName('');
+                    setNewAccEmail('');
+                    setNewAccPassword('');
+                    alert(`Đã cấp tài khoản cho ${created.fullName} (${created.email}).`);
+                  }}
+                  className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition"
+                >
+                  Cấp tài khoản
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {accounts.map((acc) => (
+                  <div key={acc.email} className="p-3 bg-slate-950 border border-slate-800 rounded-lg flex items-center justify-between text-xs">
+                    <div>
+                      <p className="font-semibold text-slate-200">{acc.fullName}</p>
+                      <p className="text-slate-400">{acc.email}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                      {acc.role}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             {/* Bảng Nhật ký kiểm toán */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <div className="flex items-center justify-between mb-4">
@@ -1584,6 +1673,67 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Modal đổi thông tin tài khoản cá nhân */}
+      {showProfileModal && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50">
+          <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <h3 className="text-sm font-bold text-white">Thông tin tài khoản</h3>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block text-slate-400 mb-1">Email</label>
+                <input
+                  type="text"
+                  disabled
+                  value={currentUser.email}
+                  className="w-full bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg text-slate-400"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Họ và tên</label>
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 mb-1">Mật khẩu mới (để trống nếu không đổi)</label>
+                <input
+                  type="password"
+                  value={profilePassword}
+                  onChange={(e) => setProfilePassword(e.target.value)}
+                  placeholder="Nhập mật khẩu mới..."
+                  className="w-full bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-white focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end space-x-2 pt-2 border-t border-slate-800">
+              <button
+                onClick={() => setShowProfileModal(false)}
+                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-semibold"
+              >
+                Đóng
+              </button>
+              <button
+                onClick={() => {
+                  const updatedName = profileName.trim() || currentUser.fullName;
+                  const updatedPass = profilePassword.trim() || currentUser.password;
+                  const updatedUser = { ...currentUser, fullName: updatedName, password: updatedPass };
+                  setCurrentUser(updatedUser);
+                  setAccounts((prev) => prev.map((a) => (a.email === currentUser.email ? updatedUser : a)));
+                  setShowProfileModal(false);
+                  alert('Đã cập nhật thông tin tài khoản.');
+                }}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold"
+              >
+                Lưu thay đổi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
