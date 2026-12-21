@@ -1259,7 +1259,7 @@ export default function App() {
         {activeTab === 'email' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 md:h-[calc(100vh-155px)] min-h-[480px]">
             {/* Cột 1: Danh sách Hộp thư */}
-            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col min-h-0 overflow-hidden">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
                   Hộp thư đến ({filteredEmails.length})
@@ -1316,7 +1316,7 @@ export default function App() {
             </div>
 
             {/* Cột 2: Soạn thư hoặc Nội dung Thư chi tiết */}
-            <div className="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col">
+            <div className="md:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-6 flex flex-col min-h-0 overflow-y-auto">
               {isComposingEmail ? (
                 <div className="flex flex-col h-full space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
