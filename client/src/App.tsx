@@ -92,6 +92,19 @@ const CONTACTS: Contact[] = [
   { id: 'group-security', name: 'Nhóm An toàn thông tin', department: 'Nhóm phòng ban (4 thành viên)', online: true, isGroup: true },
 ];
 
+interface DemoAccount {
+  email: string;
+  password: string;
+  fullName: string;
+  initials: string;
+  role: 'ADMIN' | 'USER';
+}
+
+const DEMO_ACCOUNTS: DemoAccount[] = [
+  { email: 'nguyen.minh@internal.vn', password: 'Admin@2026', fullName: 'Nguyễn Ngọc Minh', initials: 'NM', role: 'ADMIN' },
+  { email: 'mai.tran@internal.vn', password: 'User@2026', fullName: 'Trần Thị Mai', initials: 'TM', role: 'USER' },
+];
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<'chat' | 'email' | 'dlp' | 'dashboard'>('chat');
   const [isDarkMode, setIsDarkMode] = useState(true);
@@ -102,6 +115,7 @@ export default function App() {
 
   // Trạng thái Đăng nhập / Đăng xuất
   const [isAuthenticated, setIsAuthenticated] = useState(true);
+  const [currentUser, setCurrentUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
   const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
   const [loginEmail, setLoginEmail] = useState('nguyen.minh@internal.vn');
   const [loginPassword, setLoginPassword] = useState('Admin@2026');
@@ -501,7 +515,10 @@ export default function App() {
       setLoginError('Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.');
       return;
     }
-    if (loginEmail.trim() !== 'nguyen.minh@internal.vn' || loginPassword !== 'Admin@2026') {
+    const matched = DEMO_ACCOUNTS.find(
+      (acc) => acc.email === loginEmail.trim() && acc.password === loginPassword
+    );
+    if (!matched) {
       const nextCount = failedLoginCount + 1;
       setFailedLoginCount(nextCount);
       const locked = nextCount >= 5;
@@ -548,6 +565,11 @@ export default function App() {
       };
       setAuditLogs([otpFailAudit, ...auditLogs]);
       return;
+    }
+    const matched = DEMO_ACCOUNTS.find((acc) => acc.email === loginEmail.trim()) || DEMO_ACCOUNTS[0];
+    setCurrentUser(matched);
+    if (matched.role !== 'ADMIN' && activeTab === 'dashboard') {
+      setActiveTab('chat');
     }
     setLoginError(null);
     setIsAuthenticated(true);
@@ -639,8 +661,32 @@ export default function App() {
                 Tiếp tục
               </button>
 
-              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Tài khoản mẫu: nguyen.minh@internal.vn / Admin@2026</span>
+              <div className="pt-2 border-t border-slate-800 space-y-1.5 text-[11px] text-slate-400">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginEmail('nguyen.minh@internal.vn');
+                      setLoginPassword('Admin@2026');
+                      setLoginError(null);
+                    }}
+                    className="text-blue-400 hover:underline"
+                  >
+                    Admin: nguyen.minh@internal.vn
+                  </button>
+                  <span>|</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginEmail('mai.tran@internal.vn');
+                      setLoginPassword('User@2026');
+                      setLoginError(null);
+                    }}
+                    className="text-emerald-400 hover:underline"
+                  >
+                    Nhân viên: mai.tran@internal.vn
+                  </button>
+                </div>
                 {isAccountLocked && (
                   <button
                     onClick={() => {
@@ -648,9 +694,9 @@ export default function App() {
                       setFailedLoginCount(0);
                       setLoginError(null);
                     }}
-                    className="text-blue-400 hover:underline"
+                    className="text-amber-400 hover:underline"
                   >
-                    Mở khóa
+                    Mở khóa tài khoản
                   </button>
                 )}
               </div>
@@ -748,13 +794,13 @@ export default function App() {
 
           <div className="flex items-center space-x-2 pl-3 border-l border-slate-800">
             <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-blue-600/30 border border-blue-500/50 flex items-center justify-center text-blue-400 font-semibold text-xs">
-              NM
+              {currentUser.initials}
             </div>
             <div className="text-left text-xs hidden sm:block">
-              <p className="font-semibold text-slate-200">Nguyễn Ngọc Minh</p>
+              <p className="font-semibold text-slate-200">{currentUser.fullName}</p>
               <div className="flex items-center space-x-1 text-[10px] text-emerald-400">
                 <CheckCircle2 className="w-3 h-3" />
-                <span>Đã xác thực 2 bước</span>
+                <span>{currentUser.role === 'ADMIN' ? 'Quản trị viên · 2FA' : 'Nhân viên · 2FA'}</span>
               </div>
             </div>
             <button
@@ -806,17 +852,19 @@ export default function App() {
           <span>Kiểm tra tệp</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab('dashboard')}
-          className={`flex items-center space-x-2 px-3 sm:px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
-            activeTab === 'dashboard'
-              ? 'border-blue-500 text-blue-400 bg-slate-800/50'
-              : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
-          }`}
-        >
-          <Activity className="w-4 h-4" />
-          <span>Quản trị và nhật ký</span>
-        </button>
+        {currentUser.role === 'ADMIN' && (
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            className={`flex items-center space-x-2 px-3 sm:px-4 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition ${
+              activeTab === 'dashboard'
+                ? 'border-blue-500 text-blue-400 bg-slate-800/50'
+                : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30'
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            <span>Quản trị và nhật ký</span>
+          </button>
+        )}
       </nav>
 
       {/* 3. MAIN TAB CONTENT */}
