@@ -541,7 +541,7 @@ export default function App() {
 
     const newEmail: EmailItem = {
       id: `em-${Date.now()}`,
-      sender: 'nguyen.minh@internal.vn',
+      sender: currentUser.email,
       recipient: emailTo.trim(),
       cc: emailCc.trim() || undefined,
       bcc: emailBcc.trim() || undefined,
@@ -581,7 +581,7 @@ export default function App() {
   const handleSaveDraft = () => {
     const draftEmail: EmailItem = {
       id: `draft-${Date.now()}`,
-      sender: 'nguyen.minh@internal.vn',
+      sender: currentUser.email,
       recipient: emailTo.trim() || '(Chưa nhập người nhận)',
       cc: emailCc.trim() || undefined,
       bcc: emailBcc.trim() || undefined,
@@ -777,13 +777,20 @@ export default function App() {
     return belongsToConversation && matchesSearch;
   });
 
-  const filteredEmails = emails.filter(
-    (e) =>
+  const filteredEmails = emails.filter((e) => {
+    const canView =
+      e.sender === currentUser.email ||
+      e.recipient === currentUser.email ||
+      (e.cc && e.cc.toLowerCase().includes(currentUser.email.toLowerCase())) ||
+      (e.bcc && e.bcc.toLowerCase().includes(currentUser.email.toLowerCase()));
+    if (!canView) return false;
+    return (
       !emailSearch.trim() ||
       e.subject.toLowerCase().includes(emailSearch.toLowerCase()) ||
       e.sender.toLowerCase().includes(emailSearch.toLowerCase()) ||
       e.body.toLowerCase().includes(emailSearch.toLowerCase())
-  );
+    );
+  });
 
   if (!isAuthenticated) {
     return (
