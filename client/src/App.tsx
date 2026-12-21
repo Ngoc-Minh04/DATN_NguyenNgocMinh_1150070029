@@ -1476,21 +1476,19 @@ export default function App() {
               </div>
 
               <div className="mt-4 pt-3 border-t border-slate-800 flex items-center space-x-2">
-                <button
-                  onClick={() => {
-                    setIsComposingEmail(true);
-                    setEmailTo(
-                      selectedEmail.sender === currentUser.email
-                        ? selectedEmail.recipient
-                        : selectedEmail.sender
-                    );
-                    setEmailSubject(`Re: ${selectedEmail.subject}`);
-                    setEmailBody(`\n\n--- Thư gốc ---\n${selectedEmail.body}`);
-                  }}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg transition"
-                >
-                  Trả lời
-                </button>
+                {selectedEmail.sender !== currentUser.email && (
+                  <button
+                    onClick={() => {
+                      setIsComposingEmail(true);
+                      setEmailTo(selectedEmail.sender);
+                      setEmailSubject(`Re: ${selectedEmail.subject}`);
+                      setEmailBody(`\n\n--- Thư gốc ---\n${selectedEmail.body}`);
+                    }}
+                    className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg transition"
+                  >
+                    Trả lời
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setIsComposingEmail(true);
