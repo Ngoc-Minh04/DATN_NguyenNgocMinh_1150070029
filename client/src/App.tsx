@@ -98,12 +98,13 @@ interface DemoAccount {
   password: string;
   fullName: string;
   initials: string;
+  department: string;
   role: 'ADMIN' | 'USER';
 }
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
-  { email: 'nguyen.minh@internal.vn', password: 'Admin@2026', fullName: 'Nguyễn Ngọc Minh', initials: 'NM', role: 'ADMIN' },
-  { email: 'mai.tran@internal.vn', password: 'User@2026', fullName: 'Trần Thị Mai', initials: 'TM', role: 'USER' },
+  { email: 'nguyen.minh@internal.vn', password: 'Admin@2026', fullName: 'Nguyễn Ngọc Minh', initials: 'NM', department: 'Phòng Công nghệ thông tin', role: 'ADMIN' },
+  { email: 'mai.tran@internal.vn', password: 'User@2026', fullName: 'Trần Thị Mai', initials: 'TM', department: 'Phòng Kế toán - Tài chính', role: 'USER' },
 ];
 
 export default function App() {
@@ -121,6 +122,7 @@ export default function App() {
   const [newAccName, setNewAccName] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
+  const [newAccDept, setNewAccDept] = useState('Phòng Công nghệ thông tin');
   const [newAccRole, setNewAccRole] = useState<'USER' | 'ADMIN'>('USER');
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [profileName, setProfileName] = useState('');
@@ -1521,7 +1523,7 @@ export default function App() {
           <div className="space-y-6">
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
               <h3 className="text-sm font-bold text-white">Quản lý và cấp tài khoản ({accounts.length})</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                 <input
                   type="text"
                   value={newAccName}
@@ -1541,9 +1543,19 @@ export default function App() {
                   autoComplete="new-password"
                   value={newAccPassword}
                   onChange={(e) => setNewAccPassword(e.target.value)}
-                  placeholder="Mật khẩu ban đầu"
+                  placeholder="Mật khẩu (≥8 ký tự)"
                   className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
                 />
+                <select
+                  value={newAccDept}
+                  onChange={(e) => setNewAccDept(e.target.value)}
+                  className="bg-slate-950 border border-slate-700 px-3 py-2 rounded-lg text-xs text-white focus:outline-none focus:border-blue-500"
+                >
+                  <option value="Phòng Công nghệ thông tin">Phòng Công nghệ thông tin</option>
+                  <option value="Phòng Kế toán - Tài chính">Phòng Kế toán - Tài chính</option>
+                  <option value="Phòng Tổ chức - Cán bộ">Phòng Tổ chức - Cán bộ</option>
+                  <option value="Phòng Hành chính">Phòng Hành chính</option>
+                </select>
                 <select
                   value={newAccRole}
                   onChange={(e) => setNewAccRole(e.target.value as 'USER' | 'ADMIN')}
@@ -1556,6 +1568,14 @@ export default function App() {
                   onClick={() => {
                     if (!newAccName.trim() || !newAccEmail.trim() || !newAccPassword.trim()) {
                       alert('Vui lòng nhập đầy đủ họ tên, email và mật khẩu.');
+                      return;
+                    }
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAccEmail.trim())) {
+                      alert('Email cơ quan không đúng định dạng (ví dụ: ten@internal.vn).');
+                      return;
+                    }
+                    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/.test(newAccPassword)) {
+                      alert('Mật khẩu phải có ít nhất 8 ký tự, gồm chữ hoa, chữ thường và số.');
                       return;
                     }
                     if (accounts.some((a) => a.email === newAccEmail.trim())) {
@@ -1573,6 +1593,7 @@ export default function App() {
                       password: newAccPassword,
                       fullName: newAccName.trim(),
                       initials,
+                      department: newAccDept,
                       role: newAccRole,
                     };
                     setAccounts([...accounts, created]);
@@ -1586,7 +1607,7 @@ export default function App() {
                         statusDisplay: 'Thành công',
                         ip: '127.0.0.1',
                         timestamp: new Date().toLocaleTimeString(),
-                        details: `Cấp tài khoản ${created.email} (${created.role})`,
+                        details: `Cấp tài khoản ${created.email} (${created.department} - ${created.role})`,
                       },
                       ...auditLogs,
                     ]);
@@ -1606,6 +1627,7 @@ export default function App() {
                     <div>
                       <p className="font-semibold text-slate-200">{acc.fullName}</p>
                       <p className="text-slate-400">{acc.email}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">{acc.department}</p>
                     </div>
                     <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
                       {acc.role}
