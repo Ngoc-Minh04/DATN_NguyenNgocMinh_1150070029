@@ -87,6 +87,7 @@ interface AuditItem {
 }
 
 const CONTACTS: Contact[] = [
+  { id: 'minh', name: 'Nguyễn Ngọc Minh', department: 'Phòng Công nghệ thông tin', online: true },
   { id: 'mai', name: 'Trần Thị Mai', department: 'Phòng Kế toán - Tài chính', online: true },
   { id: 'hai', name: 'Lê Văn Hải', department: 'Phòng Tổ chức - Cán bộ', online: false },
   { id: 'triet', name: 'Dương Minh Triết', department: 'Phòng Công nghệ thông tin', online: false },
@@ -157,8 +158,8 @@ export default function App() {
   const [failedLoginCount, setFailedLoginCount] = useState(0);
   const [isAccountLocked, setIsAccountLocked] = useState(false);
 
-  // Trạng thái liên hệ đang chọn
-  const [selectedContact, setSelectedContact] = useState<Contact>(CONTACTS[0]);
+  // Trạng thái liên hệ đang chọn (mặc định là Trần Thị Mai khi đăng nhập bằng Nguyễn Ngọc Minh)
+  const [selectedContact, setSelectedContact] = useState<Contact>(CONTACTS[1]);
 
   // Trạng thái Chat
   const [chatInput, setChatInput] = useState('');
@@ -320,8 +321,8 @@ export default function App() {
     const newMsg: Message = {
       id: String(Date.now()),
       contactId: selectedContact.id,
-      sender: 'Nguyễn Ngọc Minh',
-      role: 'Quản trị viên',
+      sender: currentUser.fullName,
+      role: currentUser.role === 'ADMIN' ? 'Quản trị viên' : 'Nhân viên',
       isMe: true,
       plainText: chatInput,
       cipherText: btoa(unescape(encodeURIComponent(chatInput + '_AES_ENCRYPTED_DATA_REST'))),
@@ -619,6 +620,10 @@ export default function App() {
     }
     const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     setCurrentUser(matched);
+    const otherContact = CONTACTS.find((c) => c.name !== matched.fullName);
+    if (otherContact && selectedContact.name === matched.fullName) {
+      setSelectedContact(otherContact);
+    }
     if (matched.role !== 'ADMIN' && (activeTab === 'dashboard' || activeTab === 'users')) {
       setActiveTab('chat');
     }
@@ -930,7 +935,7 @@ export default function App() {
                 Danh bạ
               </h2>
               <div className="space-y-2 flex-1">
-                {CONTACTS.map((c) => {
+                {CONTACTS.filter((c) => c.name !== currentUser.fullName).map((c) => {
                   const isSelected = selectedContact.id === c.id;
                   return (
                     <div
