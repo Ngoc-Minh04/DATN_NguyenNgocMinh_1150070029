@@ -1479,7 +1479,11 @@ export default function App() {
                 <button
                   onClick={() => {
                     setIsComposingEmail(true);
-                    setEmailTo(selectedEmail.sender);
+                    setEmailTo(
+                      selectedEmail.sender === currentUser.email
+                        ? selectedEmail.recipient
+                        : selectedEmail.sender
+                    );
                     setEmailSubject(`Re: ${selectedEmail.subject}`);
                     setEmailBody(`\n\n--- Thư gốc ---\n${selectedEmail.body}`);
                   }}
