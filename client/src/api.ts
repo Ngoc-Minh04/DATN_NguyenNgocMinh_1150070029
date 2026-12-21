@@ -41,7 +41,12 @@ export async function inspectDlpText(text: string) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
     });
-    return await res.json();
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    if (!data || typeof data.result?.isBlocked !== 'boolean') {
+      throw new Error('Invalid DLP response');
+    }
+    return data;
   } catch (err) {
     // Client-side fallback inspection if offline
     const normalizedText = normalizeSpokenNumbers(text);
