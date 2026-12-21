@@ -167,8 +167,7 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState('Admin@2026');
   const [loginOtp, setLoginOtp] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [failedLoginCount, setFailedLoginCount] = useState(0);
-  const [isAccountLocked, setIsAccountLocked] = useState(false);
+  const [failedAttemptsByEmail, setFailedAttemptsByEmail] = useState<Record<string, number>>({});
 
   // Trạng thái liên hệ đang chọn
   const [selectedContact, setSelectedContact] = useState<Contact>({
@@ -611,12 +610,9 @@ export default function App() {
 
   // Đăng nhập bước 1: Email & Mật khẩu
   const handleLoginStep1 = () => {
-    if (isAccountLocked) {
-      setLoginError('Tài khoản đã bị tạm khóa do nhập sai mật khẩu quá 5 lần.');
-      return;
-    }
+    const emailKey = loginEmail.trim();
     const matched = accounts.find(
-      (acc) => acc.email === loginEmail.trim() && acc.password === loginPassword
+      (acc) => acc.email === emailKey && acc.password === loginPassword
     );
     if (matched?.isLocked) {
       setLoginError('Tài khoản này đang bị khóa bởi Quản trị viên.');
@@ -637,36 +633,35 @@ export default function App() {
       return;
     }
     if (!matched) {
-      const nextCount = failedLoginCount + 1;
-      setFailedLoginCount(nextCount);
+      const nextCount = (failedAttemptsByEmail[emailKey] || 0) + 1;
+      setFailedAttemptsByEmail((prev) => ({ ...prev, [emailKey]: nextCount }));
       const locked = nextCount >= 5;
-      if (locked) setIsAccountLocked(true);
 
       setLoginError(
         locked
-          ? 'Đã nhập sai 5 lần. Tài khoản đã bị khóa, vui lòng liên hệ Quản trị viên để mở khóa.'
+          ? 'Đã nhập sai 5 lần. Tài khoản này đã bị khóa, vui lòng liên hệ Quản trị viên để mở khóa.'
           : `Email hoặc mật khẩu không đúng (sai ${nextCount}/5 lần).`
       );
       if (locked) {
         setAccounts((prev) =>
-          prev.map((a) => (a.email === loginEmail.trim() ? { ...a, isLocked: true } : a))
+          prev.map((a) => (a.email === emailKey ? { ...a, isLocked: true } : a))
         );
       }
       const failAudit: AuditItem = {
         id: `LOG-00${auditLogs.length + 1}`,
         action: locked ? 'ACCOUNT_LOCKED' : 'LOGIN',
         actionDisplay: locked ? 'Khóa tài khoản' : 'Đăng nhập',
-        user: loginEmail.trim() || 'unknown',
+        user: emailKey || 'unknown',
         status: locked ? 'BLOCKED' : 'FAILED',
         statusDisplay: locked ? 'Đã chặn' : 'Thất bại',
         ip: '127.0.0.1',
         timestamp: new Date().toLocaleTimeString(),
-        details: locked ? 'Khóa tài khoản do nhập sai mật khẩu 5 lần' : 'Sai mật khẩu đăng nhập',
+        details: locked ? `Khóa tài khoản ${emailKey} do nhập sai mật khẩu 5 lần` : 'Sai mật khẩu đăng nhập',
       };
       setAuditLogs([failAudit, ...auditLogs]);
       return;
     }
-    setFailedLoginCount(0);
+    setFailedAttemptsByEmail((prev) => ({ ...prev, [emailKey]: 0 }));
     setLoginError(null);
     setLoginStep('otp');
   };
