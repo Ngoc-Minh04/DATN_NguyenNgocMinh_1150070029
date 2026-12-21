@@ -1421,12 +1421,6 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  {(() => {
-                    const activeEmail = filteredEmails.some((e) => e.id === selectedEmail.id)
-                      ? selectedEmail
-                      : filteredEmails[0];
-                    return null;
-                  })()}
                   <div className="border-b border-slate-800 pb-4 mb-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-white">{selectedEmail.subject}</h3>
