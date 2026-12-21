@@ -1743,6 +1743,12 @@ export default function App() {
                       .slice(-2)
                       .map((w) => w[0]?.toUpperCase() || '')
                       .join('') || 'NV';
+                    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+                    const randomBytes = new Uint8Array(16);
+                    window.crypto.getRandomValues(randomBytes);
+                    const generatedSecret = Array.from(randomBytes)
+                      .map((b) => alphabet[b % alphabet.length])
+                      .join('');
                     const created: DemoAccount = {
                       email: newAccEmail.trim(),
                       password: newAccPassword,
@@ -1750,6 +1756,7 @@ export default function App() {
                       initials,
                       department: newAccDept,
                       role: newAccRole,
+                      totpSecret: generatedSecret,
                     };
                     setAccounts([...accounts, created]);
                     setAuditLogs([
@@ -1769,7 +1776,7 @@ export default function App() {
                     setNewAccName('');
                     setNewAccEmail('');
                     setNewAccPassword('');
-                    alert(`Đã cấp tài khoản cho ${created.fullName} (${created.email}).`);
+                    alert(`Đã cấp tài khoản cho ${created.fullName} (${created.email}).\nKhóa 2FA riêng: ${generatedSecret}`);
                   }}
                   className="px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold transition"
                 >
