@@ -1262,7 +1262,7 @@ export default function App() {
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                  Hộp thư đến ({emails.length})
+                  Hộp thư đến ({filteredEmails.length})
                 </h2>
                 <button
                   onClick={() => {
@@ -1415,8 +1415,18 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+              ) : !filteredEmails.some((e) => e.id === selectedEmail.id) && filteredEmails.length === 0 ? (
+                <div className="flex-1 flex items-center justify-center text-xs text-slate-500">
+                  Chưa có thư nào trong hộp thư của {currentUser.email}.
+                </div>
               ) : (
                 <>
+                  {(() => {
+                    const activeEmail = filteredEmails.some((e) => e.id === selectedEmail.id)
+                      ? selectedEmail
+                      : filteredEmails[0];
+                    return null;
+                  })()}
                   <div className="border-b border-slate-800 pb-4 mb-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-bold text-white">{selectedEmail.subject}</h3>
