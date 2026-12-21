@@ -109,24 +109,6 @@ export default function App() {
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
   const [showFileTechDetails, setShowFileTechDetails] = useState(false);
 
-  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban
-  const dynamicContacts: Contact[] = [
-    ...accounts
-      .filter((a) => a.email !== currentUser.email && !a.isLocked)
-      .map((a) => ({
-        id: a.email,
-        name: a.fullName,
-        department: a.department,
-        online: true,
-      })),
-    {
-      id: 'group-security',
-      name: 'Nhóm An toàn thông tin',
-      department: 'Nhóm phòng ban',
-      online: true,
-      isGroup: true,
-    },
-  ];
   const [accounts, setAccounts] = useState<DemoAccount[]>(() => {
     try {
       const saved = localStorage.getItem('datn_accounts');
@@ -145,6 +127,25 @@ export default function App() {
   }, [accounts]);
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentUser, setCurrentUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
+
+  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban
+  const dynamicContacts: Contact[] = [
+    ...accounts
+      .filter((a) => a.email !== currentUser.email && !a.isLocked)
+      .map((a) => ({
+        id: a.email,
+        name: a.fullName,
+        department: a.department,
+        online: true,
+      })),
+    {
+      id: 'group-security',
+      name: 'Nhóm An toàn thông tin',
+      department: 'Nhóm phòng ban',
+      online: true,
+      isGroup: true,
+    },
+  ];
   const [newAccName, setNewAccName] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
