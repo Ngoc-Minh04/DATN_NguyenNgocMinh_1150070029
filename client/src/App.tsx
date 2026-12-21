@@ -117,7 +117,24 @@ export default function App() {
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
   const [showFileTechDetails, setShowFileTechDetails] = useState(false);
 
-  // Trạng thái Đăng nhập / Đăng xuất & Quản lý tài khoản (lưu localStorage để không mất khi F5)
+  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban
+  const dynamicContacts: Contact[] = [
+    ...accounts
+      .filter((a) => a.email !== currentUser.email && !a.isLocked)
+      .map((a) => ({
+        id: a.email,
+        name: a.fullName,
+        department: a.department,
+        online: true,
+      })),
+    {
+      id: 'group-security',
+      name: 'Nhóm An toàn thông tin',
+      department: 'Nhóm phòng ban',
+      online: true,
+      isGroup: true,
+    },
+  ];
   const [accounts, setAccounts] = useState<DemoAccount[]>(() => {
     try {
       const saved = localStorage.getItem('datn_accounts');
@@ -158,8 +175,13 @@ export default function App() {
   const [failedLoginCount, setFailedLoginCount] = useState(0);
   const [isAccountLocked, setIsAccountLocked] = useState(false);
 
-  // Trạng thái liên hệ đang chọn (mặc định là Trần Thị Mai khi đăng nhập bằng Nguyễn Ngọc Minh)
-  const [selectedContact, setSelectedContact] = useState<Contact>(CONTACTS[1]);
+  // Trạng thái liên hệ đang chọn
+  const [selectedContact, setSelectedContact] = useState<Contact>({
+    id: 'mai.tran@internal.vn',
+    name: 'Trần Thị Mai',
+    department: 'Phòng Kế toán - Tài chính',
+    online: true,
+  });
 
   // Trạng thái Chat
   const [chatInput, setChatInput] = useState('');
@@ -620,9 +642,14 @@ export default function App() {
     }
     const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     setCurrentUser(matched);
-    const otherContact = CONTACTS.find((c) => c.name !== matched.fullName);
-    if (otherContact && selectedContact.name === matched.fullName) {
-      setSelectedContact(otherContact);
+    const nextOther = accounts.find((a) => a.email !== matched.email && !a.isLocked);
+    if (nextOther) {
+      setSelectedContact({
+        id: nextOther.email,
+        name: nextOther.fullName,
+        department: nextOther.department,
+        online: true,
+      });
     }
     if (matched.role !== 'ADMIN' && (activeTab === 'dashboard' || activeTab === 'users')) {
       setActiveTab('chat');
@@ -935,7 +962,7 @@ export default function App() {
                 Danh bạ
               </h2>
               <div className="space-y-2 flex-1">
-                {CONTACTS.filter((c) => c.name !== currentUser.fullName).map((c) => {
+                {dynamicContacts.map((c) => {
                   const isSelected = selectedContact.id === c.id;
                   return (
                     <div
