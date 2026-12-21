@@ -1538,6 +1538,7 @@ export default function App() {
                 />
                 <input
                   type="password"
+                  autoComplete="new-password"
                   value={newAccPassword}
                   onChange={(e) => setNewAccPassword(e.target.value)}
                   placeholder="Mật khẩu ban đầu"
