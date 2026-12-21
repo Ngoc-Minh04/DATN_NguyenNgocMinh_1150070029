@@ -823,13 +823,7 @@ export default function App() {
                 Xác nhận đăng nhập
               </button>
 
-              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                <button
-                  onClick={() => setLoginOtp('482910')}
-                  className="text-blue-400 hover:underline"
-                >
-                  Điền mã mẫu (482910)
-                </button>
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-end text-xs text-slate-400">
                 <button
                   onClick={() => {
                     setLoginStep('credentials');
