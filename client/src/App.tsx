@@ -644,9 +644,14 @@ export default function App() {
 
       setLoginError(
         locked
-          ? 'Đã nhập sai 5 lần. Tài khoản bị tạm khóa để bảo vệ.'
+          ? 'Đã nhập sai 5 lần. Tài khoản đã bị khóa, vui lòng liên hệ Quản trị viên để mở khóa.'
           : `Email hoặc mật khẩu không đúng (sai ${nextCount}/5 lần).`
       );
+      if (locked) {
+        setAccounts((prev) =>
+          prev.map((a) => (a.email === loginEmail.trim() ? { ...a, isLocked: true } : a))
+        );
+      }
       const failAudit: AuditItem = {
         id: `LOG-00${auditLogs.length + 1}`,
         action: locked ? 'ACCOUNT_LOCKED' : 'LOGIN',
@@ -791,21 +796,6 @@ export default function App() {
               >
                 Tiếp tục
               </button>
-
-              {isAccountLocked && (
-                <div className="pt-2 border-t border-slate-800 text-[11px]">
-                  <button
-                    onClick={() => {
-                      setIsAccountLocked(false);
-                      setFailedLoginCount(0);
-                      setLoginError(null);
-                    }}
-                    className="text-amber-400 hover:underline"
-                  >
-                    Mở khóa tài khoản
-                  </button>
-                </div>
-              )}
             </div>
           ) : (
             <div className="space-y-3">
