@@ -1975,6 +1975,15 @@ export default function App() {
                 />
               </div>
               <div>
+                <label className="block text-slate-400 mb-1">Khóa 2FA riêng (Base32)</label>
+                <input
+                  type="text"
+                  disabled
+                  value={editingAccount.totpSecret || 'Chưa cấp khóa riêng'}
+                  className="w-full bg-slate-950 border border-slate-800 px-3 py-2 rounded-lg font-mono text-emerald-400"
+                />
+              </div>
+              <div>
                 <label className="block text-slate-400 mb-1">Họ và tên</label>
                 <input
                   type="text"
