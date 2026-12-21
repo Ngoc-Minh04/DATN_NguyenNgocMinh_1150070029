@@ -100,6 +100,7 @@ interface DemoAccount {
   initials: string;
   department: string;
   role: 'ADMIN' | 'USER';
+  isLocked?: boolean;
 }
 
 const DEMO_ACCOUNTS: DemoAccount[] = [
@@ -550,6 +551,24 @@ export default function App() {
     const matched = accounts.find(
       (acc) => acc.email === loginEmail.trim() && acc.password === loginPassword
     );
+    if (matched?.isLocked) {
+      setLoginError('Tài khoản này đang bị khóa bởi Quản trị viên.');
+      setAuditLogs([
+        {
+          id: `LOG-00${auditLogs.length + 1}`,
+          action: 'ACCOUNT_LOCKED',
+          actionDisplay: 'Từ chối đăng nhập',
+          user: matched.email,
+          status: 'BLOCKED',
+          statusDisplay: 'Đã chặn',
+          ip: '127.0.0.1',
+          timestamp: new Date().toLocaleTimeString(),
+          details: 'Tài khoản đang ở trạng thái bị khóa',
+        },
+        ...auditLogs,
+      ]);
+      return;
+    }
     if (!matched) {
       const nextCount = failedLoginCount + 1;
       setFailedLoginCount(nextCount);
@@ -1652,9 +1671,16 @@ export default function App() {
                       <p className="text-[11px] text-slate-500 mt-0.5 truncate">{acc.department}</p>
                     </div>
                     <div className="flex flex-col items-end space-y-1.5 shrink-0">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
-                        {acc.role}
-                      </span>
+                      <div className="flex items-center space-x-1.5">
+                        {acc.isLocked && (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-red-500/20 text-red-300">
+                            Đang khóa
+                          </span>
+                        )}
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${acc.role === 'ADMIN' ? 'bg-blue-500/20 text-blue-300' : 'bg-emerald-500/20 text-emerald-300'}`}>
+                          {acc.role}
+                        </span>
+                      </div>
                       <div className="flex items-center space-x-2 text-[11px]">
                         <button
                           onClick={() => {
@@ -1669,7 +1695,33 @@ export default function App() {
                           Sửa
                         </button>
                         {acc.email !== currentUser.email && (
-                          <button
+                          <>
+                            <button
+                              onClick={() => {
+                                const nextLocked = !acc.isLocked;
+                                setAccounts((prev) =>
+                                  prev.map((a) => (a.email === acc.email ? { ...a, isLocked: nextLocked } : a))
+                                );
+                                setAuditLogs([
+                                  {
+                                    id: `LOG-00${auditLogs.length + 1}`,
+                                    action: nextLocked ? 'ACCOUNT_LOCKED' : 'ACCOUNT_UNLOCKED',
+                                    actionDisplay: nextLocked ? 'Khóa tài khoản' : 'Mở khóa tài khoản',
+                                    user: currentUser.email,
+                                    status: nextLocked ? 'BLOCKED' : 'SUCCESS',
+                                    statusDisplay: nextLocked ? 'Đã chặn' : 'Thành công',
+                                    ip: '127.0.0.1',
+                                    timestamp: new Date().toLocaleTimeString(),
+                                    details: `${nextLocked ? 'Khóa' : 'Mở khóa'} tài khoản ${acc.email}`,
+                                  },
+                                  ...auditLogs,
+                                ]);
+                              }}
+                              className={acc.isLocked ? 'text-emerald-400 hover:underline' : 'text-amber-400 hover:underline'}
+                            >
+                              {acc.isLocked ? 'Mở khóa' : 'Khóa'}
+                            </button>
+                            <button
                             onClick={() => {
                               if (!confirm(`Xác nhận xóa tài khoản ${acc.email}?`)) return;
                               setAccounts((prev) => prev.filter((a) => a.email !== acc.email));
@@ -1692,6 +1744,7 @@ export default function App() {
                           >
                             Xóa
                           </button>
+                          </>
                         )}
                       </div>
                     </div>
