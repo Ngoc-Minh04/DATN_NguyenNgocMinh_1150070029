@@ -115,8 +115,23 @@ export default function App() {
   const [showEmailAuthDetails, setShowEmailAuthDetails] = useState(false);
   const [showFileTechDetails, setShowFileTechDetails] = useState(false);
 
-  // Trạng thái Đăng nhập / Đăng xuất & Quản lý tài khoản
-  const [accounts, setAccounts] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
+  // Trạng thái Đăng nhập / Đăng xuất & Quản lý tài khoản (lưu localStorage để không mất khi F5)
+  const [accounts, setAccounts] = useState<DemoAccount[]>(() => {
+    try {
+      const saved = localStorage.getItem('datn_accounts');
+      return saved ? JSON.parse(saved) : DEMO_ACCOUNTS;
+    } catch {
+      return DEMO_ACCOUNTS;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_accounts', JSON.stringify(accounts));
+    } catch {
+      // ignore storage errors
+    }
+  }, [accounts]);
   const [isAuthenticated, setIsAuthenticated] = useState(true);
   const [currentUser, setCurrentUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
   const [newAccName, setNewAccName] = useState('');
