@@ -750,6 +750,8 @@ export default function App() {
         id: `msg-exc-${Date.now()}`,
         contactId: selectedContact.id,
         sender: currentUser?.fullName || 'Nguyễn Ngọc Minh',
+        senderEmail: currentUser?.email || 'nguyen.minh@internal.vn',
+        receiverEmail: selectedContact.id,
         role: 'sent',
         plainText: approvedText,
         cipherText: btoa(unescape(encodeURIComponent(approvedText))).slice(0, 32) + '...',
