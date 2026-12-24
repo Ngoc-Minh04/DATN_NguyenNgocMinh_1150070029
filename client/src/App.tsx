@@ -204,50 +204,6 @@ export default function App() {
       // ignore storage errors
     }
   }, [isAuthenticated, currentUser]);
-
-  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban, sắp xếp theo tin nhắn mới nhất
-  const baseContacts: Contact[] = [
-    ...accounts
-      .filter((a) => a.email !== currentUser.email && !a.isLocked)
-      .map((a) => ({
-        id: a.email,
-        name: a.fullName,
-        department: a.department,
-        online: true,
-      })),
-    {
-      id: 'group-security',
-      name: 'Nhóm An toàn thông tin',
-      department: 'Nhóm phòng ban',
-      online: true,
-      isGroup: true,
-    },
-  ];
-
-  const getContactMessages = (contactId: string) =>
-    messages.filter((m) =>
-      contactId === 'group-security'
-        ? m.contactId === 'group-security'
-        : (m.senderEmail === currentUser.email && m.receiverEmail === contactId) ||
-          (m.senderEmail === contactId && m.receiverEmail === currentUser.email)
-    );
-
-  const getUnreadCount = (contactId: string) => {
-    const lastRead = readChatsByUser[`${currentUser.email}:${contactId}`] || 0;
-    return getContactMessages(contactId).filter(
-      (m) => m.senderEmail && m.senderEmail !== currentUser.email && (m.createdAtMs || 0) > lastRead
-    ).length;
-  };
-
-  const totalUnreadChats = baseContacts.reduce((sum, c) => sum + getUnreadCount(c.id), 0);
-
-  const dynamicContacts: Contact[] = [...baseContacts].sort((a, b) => {
-    const aMsgs = getContactMessages(a.id);
-    const bMsgs = getContactMessages(b.id);
-    const aLast = aMsgs.length > 0 ? aMsgs[aMsgs.length - 1].createdAtMs || 0 : 0;
-    const bLast = bMsgs.length > 0 ? bMsgs[bMsgs.length - 1].createdAtMs || 0 : 0;
-    return bLast - aLast;
-  });
   const [newAccName, setNewAccName] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
@@ -315,6 +271,50 @@ export default function App() {
       // ignore storage errors
     }
   }, [messages]);
+
+  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban, sắp xếp theo tin nhắn mới nhất
+  const baseContacts: Contact[] = [
+    ...accounts
+      .filter((a) => a.email !== currentUser.email && !a.isLocked)
+      .map((a) => ({
+        id: a.email,
+        name: a.fullName,
+        department: a.department,
+        online: true,
+      })),
+    {
+      id: 'group-security',
+      name: 'Nhóm An toàn thông tin',
+      department: 'Nhóm phòng ban',
+      online: true,
+      isGroup: true,
+    },
+  ];
+
+  const getContactMessages = (contactId: string) =>
+    messages.filter((m) =>
+      contactId === 'group-security'
+        ? m.contactId === 'group-security'
+        : (m.senderEmail === currentUser.email && m.receiverEmail === contactId) ||
+          (m.senderEmail === contactId && m.receiverEmail === currentUser.email)
+    );
+
+  const getUnreadCount = (contactId: string) => {
+    const lastRead = readChatsByUser[`${currentUser.email}:${contactId}`] || 0;
+    return getContactMessages(contactId).filter(
+      (m) => m.senderEmail && m.senderEmail !== currentUser.email && (m.createdAtMs || 0) > lastRead
+    ).length;
+  };
+
+  const totalUnreadChats = baseContacts.reduce((sum, c) => sum + getUnreadCount(c.id), 0);
+
+  const dynamicContacts: Contact[] = [...baseContacts].sort((a, b) => {
+    const aMsgs = getContactMessages(a.id);
+    const bMsgs = getContactMessages(b.id);
+    const aLast = aMsgs.length > 0 ? aMsgs[aMsgs.length - 1].createdAtMs || 0 : 0;
+    const bLast = bMsgs.length > 0 ? bMsgs[bMsgs.length - 1].createdAtMs || 0 : 0;
+    return bLast - aLast;
+  });
 
   // Trạng thái Email (lưu localStorage)
   const [emails, setEmails] = useState<EmailItem[]>(() => {
