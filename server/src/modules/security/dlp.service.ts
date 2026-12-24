@@ -45,8 +45,10 @@ export class DlpService {
   }
 
   private static readonly WORD_TO_DIGIT: Record<string, string> = {
-    khong: '0', ko: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
-    nam: '5', lam: '5', nham: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
+    khong: '0', ko: '0', k: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
+    nam: '5', lam: '5', nham: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9', chinh: '9',
+    zero: '0', one: '1', two: '2', three: '3', four: '4',
+    five: '5', six: '6', seven: '7', eight: '8', nine: '9',
   };
 
   private static normalizeSpokenNumbers(text: string): string {
