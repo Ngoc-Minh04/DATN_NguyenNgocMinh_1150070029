@@ -75,6 +75,13 @@ interface DlpExceptionRequest {
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   timestamp: string;
   recipientId?: string;
+  emailData?: {
+    to: string;
+    cc?: string;
+    bcc?: string;
+    subject: string;
+    body: string;
+  };
 }
 
 // Kiểu dữ liệu Audit Log
@@ -724,7 +731,13 @@ export default function App() {
 
   // Gửi yêu cầu phê duyệt ngoại lệ DLP
   // M6.01 [Web] Gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên
-  const handleRequestDlpException = (channel: 'Tin nhắn' | 'Hộp thư', content: string, reason: string, recipientId?: string) => {
+  const handleRequestDlpException = (
+    channel: 'Tin nhắn' | 'Hộp thư',
+    content: string,
+    reason: string,
+    recipientId?: string,
+    emailData?: DlpExceptionRequest['emailData']
+  ) => {
     const req: DlpExceptionRequest = {
       id: `EXC-${dlpExceptions.length + 1}`,
       channel,
@@ -734,11 +747,20 @@ export default function App() {
       status: 'PENDING',
       timestamp: new Date().toLocaleTimeString(),
       recipientId,
+      emailData,
     };
     setDlpExceptions([req, ...dlpExceptions]);
     if (channel === 'Tin nhắn') {
       setChatInput('');
       setSendBlockedNotice(null);
+    } else if (channel === 'Hộp thư') {
+      setEmailTo('');
+      setEmailCc('');
+      setEmailBcc('');
+      setEmailSubject('');
+      setEmailBody('');
+      setEmailBlockedNotice(null);
+      setIsComposingEmail(false);
     }
     alert('Đã gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên.');
   };
@@ -768,6 +790,21 @@ export default function App() {
         isMe: true,
       };
       setMessages((prev) => [...prev, approvedMsg]);
+    } else if (decision === 'APPROVED' && targetExc && targetExc.channel === 'Hộp thư' && targetExc.emailData) {
+      const approvedEmail: EmailItem = {
+        id: `mail-exc-${Date.now()}`,
+        sender: targetExc.requester,
+        recipient: targetExc.emailData.to,
+        cc: targetExc.emailData.cc || undefined,
+        bcc: targetExc.emailData.bcc || undefined,
+        subject: `[Đã duyệt ngoại lệ DLP] ${targetExc.emailData.subject}`,
+        body: targetExc.emailData.body,
+        spf: 'PASS',
+        dkim: 'PASS',
+        dmarc: 'PASS',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setEmails((prev) => [approvedEmail, ...prev]);
     }
     const excAudit: AuditItem = {
       id: `LOG-00${auditLogs.length + 1}`,
@@ -1570,6 +1607,28 @@ export default function App() {
                       <div>
                         <p className="font-semibold text-red-300 mb-0.5">Không thể gửi thư</p>
                         <p className="leading-relaxed">{emailBlockedNotice}</p>
+                        {emailBlockedNotice.includes('hạn chế chia sẻ') && (
+                          <button
+                            onClick={() =>
+                              handleRequestDlpException(
+                                'Hộp thư',
+                                `${emailSubject.trim()} - ${emailBody.trim()}`,
+                                emailBlockedNotice,
+                                emailTo.trim(),
+                                {
+                                  to: emailTo.trim(),
+                                  cc: emailCc.trim(),
+                                  bcc: emailBcc.trim(),
+                                  subject: emailSubject.trim(),
+                                  body: emailBody.trim(),
+                                }
+                              )
+                            }
+                            className="mt-1.5 text-amber-400 hover:text-amber-300 underline font-semibold"
+                          >
+                            Xin phê duyệt ngoại lệ gửi thư này
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
