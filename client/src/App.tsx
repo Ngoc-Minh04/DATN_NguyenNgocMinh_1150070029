@@ -2101,9 +2101,9 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-950 text-slate-400 border-b border-slate-800">
+                  <thead className="bg-slate-950 text-slate-400 border-b border-slate-800 sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-3">Mã sự kiện</th>
                       <th className="py-2.5 px-3">Thời gian</th>
