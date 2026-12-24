@@ -888,6 +888,7 @@ export default function App() {
                 <label className="block text-xs text-slate-400 mb-1">Email</label>
                 <input
                   type="email"
+                  autoComplete="off"
                   value={loginEmail}
                   onChange={(e) => {
                     setLoginEmail(e.target.value);
@@ -900,6 +901,7 @@ export default function App() {
                 <label className="block text-xs text-slate-400 mb-1">Mật khẩu</label>
                 <input
                   type="password"
+                  autoComplete="new-password"
                   value={loginPassword}
                   onChange={(e) => {
                     setLoginPassword(e.target.value);
