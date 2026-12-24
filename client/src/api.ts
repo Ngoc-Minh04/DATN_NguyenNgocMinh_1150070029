@@ -105,9 +105,20 @@ export async function inspectDlpFile(file: File) {
       method: 'POST',
       body: formData,
     });
+    if (res.status === 403) {
+      return {
+        status: 403,
+        data: await res.json(),
+      };
+    }
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+    if (data?.reasons?.length) {
+      return { status: 403, data };
+    }
     return {
       status: res.status,
-      data: await res.json(),
+      data,
     };
   } catch (err) {
     // Client fallback check using ArrayBuffer
@@ -115,17 +126,32 @@ export async function inspectDlpFile(file: File) {
     const bytes = new Uint8Array(buffer.slice(0, 4));
     const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
     const ext = file.name.split('.').pop()?.toLowerCase();
+    const reasons: string[] = [];
 
     if (hex.startsWith('4D5A')) {
+      reasons.push('CẢNH BÁO NGUY HIỂM: Tệp chứa mã thực thi nhị phân PE/EXE (Magic bytes: 4D 5A).');
+      if (ext !== 'exe') {
+        reasons.push(`Phát hiện hành vi giả mạo đuôi tệp: Khai báo .${ext} nhưng là file thực thi .exe`);
+      }
+    } else if (ext === 'pdf' && !hex.startsWith('25504446')) {
+      reasons.push('Định dạng tệp không khớp chữ ký PDF thực tế (Magic bytes khác %PDF-).');
+    }
+
+    if (!hex.startsWith('4D5A')) {
+      const textContent = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+      const textCheck = await inspectDlpText(textContent);
+      if (textCheck.result?.isBlocked && textCheck.result.reasons?.length) {
+        reasons.push(...textCheck.result.reasons.map((r: string) => `[Nội dung tệp] ${r}`));
+      }
+    }
+
+    if (reasons.length > 0) {
       return {
         status: 403,
         data: {
           message: 'Tệp đính kèm bị CHẶN do vi phạm chính sách an toàn thông tin.',
-          reasons: [
-            'CẢNH BÁO NGUY HIỂM: Tệp chứa mã thực thi nhị phân PE/EXE (Magic bytes: 4D 5A).',
-            ext !== 'exe' ? `Phát hiện hành vi giả mạo đuôi tệp: Khai báo .${ext} nhưng là file thực thi .exe` : ''
-          ].filter(Boolean),
-        }
+          reasons,
+        },
       };
     }
 
