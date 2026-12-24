@@ -31,6 +31,7 @@ export class CryptoService {
    * Mã hóa lai (Hybrid Encryption): AES-256-GCM + RSA-OAEP
    * Dùng mã hóa nội dung tin nhắn hoặc thư trước khi lưu trữ vào Database (Data at Rest)
    */
+  // HT.2 [Service] Mã hóa lai AES-256-GCM + RSA-2048 bảo vệ dữ liệu lưu trữ | dùng cho M2, M3
   public static encryptHybrid(
     plainText: string,
     recipientPublicKeyPem: string

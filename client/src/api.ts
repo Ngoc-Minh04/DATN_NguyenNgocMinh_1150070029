@@ -10,8 +10,8 @@ export async function checkServerHealth() {
 }
 
 const WORD_TO_DIGIT: Record<string, string> = {
-  khong: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
-  nam: '5', lam: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
+  khong: '0', ko: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
+  nam: '5', lam: '5', nham: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
 };
 
 function stripAccents(str: string): string {
@@ -27,13 +27,15 @@ function normalizeSpokenNumbers(text: string): string {
   const tokens = noAccent.split(/[^a-z0-9]+/).filter(Boolean);
   let out = '';
   for (const t of tokens) {
-    if (WORD_TO_DIGIT[t]) out += WORD_TO_DIGIT[t];
+    const collapsed = t.replace(/(.)\1+/g, '$1');
+    if (WORD_TO_DIGIT[collapsed]) out += WORD_TO_DIGIT[collapsed];
     else if (/^\d+$/.test(t)) out += t;
     else out += ' ';
   }
   return `${text} ${out}`;
 }
 
+// M2.02 [Web] Gửi văn bản lên API DLP (hoặc tự kiểm tra dự phòng trên trình duyệt) | dùng cho M2, M3
 export async function inspectDlpText(text: string) {
   try {
     const res = await fetch(`${API_BASE}/dlp/inspect/text`, {
@@ -92,6 +94,7 @@ export async function inspectDlpText(text: string) {
   }
 }
 
+// M4.03 [Web] Gửi tệp lên API kiểm tra Magic Bytes (hoặc tự đọc 4 byte đầu nếu offline)
 export async function inspectDlpFile(file: File) {
   try {
     const formData = new FormData();

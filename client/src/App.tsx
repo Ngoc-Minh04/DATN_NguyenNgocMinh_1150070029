@@ -105,6 +105,7 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 ];
 
 // Xác thực TOTP chuẩn RFC 6238 (HMAC-SHA1, cửa sổ 30 giây) bằng Web Crypto API
+// M1.01 [Web] Xác thực mã 6 số TOTP chuẩn RFC 6238 bằng Web Crypto API
 async function verifyTotpWeb(token: string, base32Secret: string): Promise<boolean> {
   const cleanToken = token.trim();
   if (!/^\d{6}$/.test(cleanToken)) return false;
@@ -401,6 +402,7 @@ export default function App() {
   }, [chatInput]);
 
   // Gửi tin nhắn
+  // M2.01 [Web] Kiểm tra DLP văn bản và gửi tin nhắn mã hóa
   const handleSendMessage = async () => {
     if (!chatInput.trim()) return;
 
@@ -466,6 +468,7 @@ export default function App() {
   };
 
   // Thử nghiệm file Magic Bytes
+  // M4.01 [Web] Kiểm tra tệp mẫu mô phỏng bằng Magic Bytes
   const handleTestFileSimulation = async (type: 'valid_pdf' | 'fake_exe') => {
     let mockFile: File;
 
@@ -506,6 +509,7 @@ export default function App() {
   };
 
   // Kiểm tra tệp thật tải lên từ máy tính
+  // M4.02 [Web] Đọc 4 byte đầu tệp thật tải lên và gọi kiểm tra Magic Bytes
   const handleRealFileUpload = async (file: File) => {
     const buffer = await file.arrayBuffer();
     const bytes = new Uint8Array(buffer.slice(0, 4));
@@ -542,6 +546,7 @@ export default function App() {
   };
 
   // Gửi thư mới (kiểm tra DLP tiêu đề + nội dung)
+  // M3.01 [Web] Kiểm tra định dạng email, quét DLP tiêu đề/nội dung và gửi thư mới
   const handleSendEmail = async () => {
     if (!emailTo.trim() || !emailSubject.trim() || !emailBody.trim()) {
       setEmailBlockedNotice('Vui lòng nhập đầy đủ người nhận, tiêu đề và nội dung thư.');
@@ -614,6 +619,7 @@ export default function App() {
   };
 
   // Lưu bản nháp thư
+  // M3.02 [Web] Lưu bản nháp thư vào danh sách hộp thư
   const handleSaveDraft = () => {
     const draftEmail: EmailItem = {
       id: `draft-${Date.now()}`,
@@ -641,6 +647,7 @@ export default function App() {
   };
 
   // Gửi yêu cầu phê duyệt ngoại lệ DLP
+  // M6.01 [Web] Gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên
   const handleRequestDlpException = (channel: 'Tin nhắn' | 'Hộp thư', content: string, reason: string) => {
     const req: DlpExceptionRequest = {
       id: `EXC-${dlpExceptions.length + 1}`,
@@ -656,6 +663,7 @@ export default function App() {
   };
 
   // Quản trị viên phê duyệt hoặc từ chối ngoại lệ DLP
+  // M6.02 [Web] Quản trị viên phê duyệt hoặc từ chối ngoại lệ DLP và ghi nhật ký
   const handleResolveException = (id: string, decision: 'APPROVED' | 'REJECTED') => {
     setDlpExceptions((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
@@ -675,6 +683,7 @@ export default function App() {
   };
 
   // Đăng xuất
+  // M1.02 [Web] Đăng xuất khỏi phiên làm việc và ghi nhận nhật ký
   const handleLogout = () => {
     setIsAuthenticated(false);
     setLoginStep('credentials');
@@ -695,6 +704,7 @@ export default function App() {
   };
 
   // Đăng nhập bước 1: Email & Mật khẩu
+  // M1.03 [Web] Kiểm tra Email/Mật khẩu bước 1 và khóa tài khoản nếu sai 5 lần
   const handleLoginStep1 = () => {
     const emailKey = loginEmail.trim();
     const matched = accounts.find(
@@ -753,6 +763,7 @@ export default function App() {
   };
 
   // Đăng nhập bước 2: Mã 6 số TOTP thật (RFC 6238)
+  // M1.04 [Web] Hoàn tất đăng nhập bước 2 bằng mã OTP 6 số (TOTP)
   const handleVerifyOtp = async () => {
     const matched = accounts.find((acc) => acc.email === loginEmail.trim()) || accounts[0];
     const secret = matched.totpSecret || 'JBSWY3DPEHPK3PXP';

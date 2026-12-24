@@ -18,6 +18,7 @@ declare global {
   }
 }
 
+// HT.4 [API] Xác thực JWT Token và kiểm tra thu hồi phiên trong user_sessions | dùng cho M1, M5, M6
 export async function authenticateJwt(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
 
@@ -48,6 +49,7 @@ export async function authenticateJwt(req: Request, res: Response, next: NextFun
   }
 }
 
+// HT.4 [API] Kiểm tra phân quyền vai trò RBAC (ADMIN / USER / AUDITOR) | dùng cho M5, M6
 export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user || !roles.includes(req.user.role)) {

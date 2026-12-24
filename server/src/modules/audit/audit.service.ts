@@ -32,6 +32,7 @@ export class AuditService {
   /**
    * Ghi log kiểm toán (Append-only + Hash Chain) vào CSDL
    */
+  // HT.3 [Service] Tính SHA-256 Hash Chain và ghi nhật ký kiểm toán bất biến | dùng cho M1, M2, M3, M4, M5, M6
   public static async recordLog(entry: AuditLogEntry): Promise<void> {
     try {
       const lastRes = await dbPool.query(
@@ -63,6 +64,7 @@ export class AuditService {
   /**
    * Truy vấn danh sách Audit Log cho Quản trị viên (Dashboard)
    */
+  // M6.03 [Service] Truy vấn danh sách Nhật ký kiểm toán phân trang cho Quản trị viên
   public static async queryLogs(options: {
     page?: number;
     limit?: number;

@@ -45,8 +45,8 @@ export class DlpService {
   }
 
   private static readonly WORD_TO_DIGIT: Record<string, string> = {
-    khong: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
-    nam: '5', lam: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
+    khong: '0', ko: '0', mot: '1', hai: '2', ba: '3', bon: '4', tu: '4',
+    nam: '5', lam: '5', nham: '5', sau: '6', bay: '7', tam: '8', chin: '9', chim: '9',
   };
 
   private static normalizeSpokenNumbers(text: string): string {
@@ -58,7 +58,8 @@ export class DlpService {
     const tokens = noAccent.split(/[^a-z0-9]+/).filter(Boolean);
     let out = '';
     for (const t of tokens) {
-      if (this.WORD_TO_DIGIT[t]) out += this.WORD_TO_DIGIT[t];
+      const collapsed = t.replace(/(.)\1+/g, '$1');
+      if (this.WORD_TO_DIGIT[collapsed]) out += this.WORD_TO_DIGIT[collapsed];
       else if (/^\d+$/.test(t)) out += t;
       else out += ' ';
     }
@@ -68,6 +69,7 @@ export class DlpService {
   /**
    * Quét nội dung văn bản (Email subject/body, tin nhắn chat)
    */
+  // HT.1 [Service] Kiểm tra nội dung văn bản nhạy cảm (CCCD, thẻ, từ khóa, số viết bằng chữ) | dùng cho M2, M3, M4
   public static inspectText(text: string, customKeywords?: string[]): DlpInspectionResult {
     const reasons: string[] = [];
 
@@ -127,6 +129,7 @@ export class DlpService {
    * Kiểm tra tệp tin dựa trên Magic Bytes / File Signature
    * Ngăn chặn việc đổi đuôi file độc hại (.exe -> .pdf)
    */
+  // M4.04 [Service] Kiểm tra chữ ký nhị phân Magic Bytes và quét nội dung text bên trong tệp
   public static inspectFileBuffer(
     buffer: Buffer,
     declaredFilename: string

@@ -17,6 +17,7 @@ export const authRouter = Router();
  * 1. ĐĂNG KÝ TÀI KHOẢN (POST /api/v1/auth/register)
  * Tự động băm mật khẩu bằng Argon2id và tạo cặp khóa RSA cho người dùng
  */
+// M5.01 [API] Cấp/đăng ký tài khoản mới, băm Argon2id, sinh cặp khóa RSA-2048 và ép quyền USER
 authRouter.post('/register', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { email, password, fullName, role } = req.body;
 
@@ -77,6 +78,7 @@ authRouter.post('/register', authRateLimiter, async (req: Request, res: Response
  * 2. ĐĂNG NHẬP (POST /api/v1/auth/login)
  * Kiểm tra tài khoản bị khóa (Account Lockout) và yêu cầu xác thực 2FA nếu có
  */
+// M1.05 [API] Xác thực đăng nhập bước 1, kiểm tra khóa tài khoản và cấp JWT kèm jti
 authRouter.post('/login', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { email, password } = req.body;
 
@@ -206,6 +208,7 @@ authRouter.post('/login', authRateLimiter, async (req: Request, res: Response): 
 /**
  * 3. BẬT XÁC THỰC 2 YẾU TỐ 2FA / TOTP (GET /api/v1/auth/2fa/setup)
  */
+// M1.06 [API] Sinh mã bí mật 2FA TOTP và QR Code, mã hóa secret trước khi lưu CSDL
 authRouter.get('/2fa/setup', authenticateJwt, async (req: Request, res: Response): Promise<void> => {
   const userId = req.user!.id;
   const userEmail = req.user!.email;
@@ -233,6 +236,7 @@ authRouter.get('/2fa/setup', authenticateJwt, async (req: Request, res: Response
 /**
  * 4. XÁC MINH VÀ KÍCH HOẠT 2FA HOẶC HOÀN TẤT ĐĂNG NHẬP BƯỚC 2 (POST /api/v1/auth/2fa/verify)
  */
+// M1.07 [API] Xác minh OTP 6 số, kích hoạt 2FA và cấp JWT phiên chính thức
 authRouter.post('/2fa/verify', authRateLimiter, async (req: Request, res: Response): Promise<void> => {
   const { code, tempToken } = req.body;
 
@@ -314,6 +318,7 @@ authRouter.post('/2fa/verify', authRateLimiter, async (req: Request, res: Respon
 /**
  * 5. ĐĂNG XUẤT & THU HỒI PHIÊN HIỆN TẠI (POST /api/v1/auth/logout)
  */
+// M1.08 [API] Đăng xuất và thu hồi phiên JWT hiện tại trong user_sessions
 authRouter.post('/logout', authenticateJwt, async (req: Request, res: Response): Promise<void> => {
   const jti = req.user?.jti;
   const userId = req.user?.id;
