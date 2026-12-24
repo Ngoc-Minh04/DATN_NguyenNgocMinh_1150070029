@@ -178,8 +178,31 @@ export default function App() {
       // ignore storage errors
     }
   }, [accounts]);
-  const [isAuthenticated, setIsAuthenticated] = useState(true);
-  const [currentUser, setCurrentUser] = useState<DemoAccount>(DEMO_ACCOUNTS[0]);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('datn_auth');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [currentUser, setCurrentUser] = useState<DemoAccount>(() => {
+    try {
+      const saved = localStorage.getItem('datn_current_user');
+      return saved ? JSON.parse(saved) : DEMO_ACCOUNTS[0];
+    } catch {
+      return DEMO_ACCOUNTS[0];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_auth', String(isAuthenticated));
+      localStorage.setItem('datn_current_user', JSON.stringify(currentUser));
+    } catch {
+      // ignore storage errors
+    }
+  }, [isAuthenticated, currentUser]);
 
   // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban
   const dynamicContacts: Contact[] = [
