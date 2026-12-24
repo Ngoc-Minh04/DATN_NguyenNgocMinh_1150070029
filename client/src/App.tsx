@@ -740,9 +740,26 @@ export default function App() {
   // Quản trị viên phê duyệt hoặc từ chối ngoại lệ DLP
   // M6.02 [Web] Quản trị viên phê duyệt hoặc từ chối ngoại lệ DLP và ghi nhật ký
   const handleResolveException = (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    const targetExc = dlpExceptions.find((item) => item.id === id);
     setDlpExceptions((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
     );
+    if (decision === 'APPROVED' && targetExc && targetExc.channel === 'Tin nhắn') {
+      const approvedText = `[Đã duyệt ngoại lệ DLP] ${targetExc.content}`;
+      const approvedMsg: Message = {
+        id: `msg-exc-${Date.now()}`,
+        contactId: selectedContact.id,
+        sender: currentUser?.fullName || 'Nguyễn Ngọc Minh',
+        role: 'sent',
+        plainText: approvedText,
+        cipherText: btoa(unescape(encodeURIComponent(approvedText))).slice(0, 32) + '...',
+        authTag: 'tag-' + Math.random().toString(16).slice(2, 10),
+        iv: 'iv-' + Math.random().toString(16).slice(2, 10),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        isMe: true,
+      };
+      setMessages((prev) => [...prev, approvedMsg]);
+    }
     const excAudit: AuditItem = {
       id: `LOG-00${auditLogs.length + 1}`,
       action: 'DLP_EXCEPTION',
