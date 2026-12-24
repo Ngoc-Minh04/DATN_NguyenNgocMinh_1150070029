@@ -619,7 +619,17 @@ export default function App() {
     }
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTo.trim())) {
-      setEmailBlockedNotice('Địa chỉ email người nhận không đúng định dạng (ví dụ: ten@internal.gov.vn).');
+      setEmailBlockedNotice('Địa chỉ email người nhận không đúng định dạng (ví dụ: ten@internal.vn).');
+      return;
+    }
+
+    const recipientAcc = accounts.find((a) => a.email === emailTo.trim());
+    if (!recipientAcc) {
+      setEmailBlockedNotice('Địa chỉ người nhận không tồn tại trong hệ thống thư nội bộ.');
+      return;
+    }
+    if (recipientAcc.isLocked) {
+      setEmailBlockedNotice('Tài khoản người nhận đang bị khóa, không thể gửi thư.');
       return;
     }
 
