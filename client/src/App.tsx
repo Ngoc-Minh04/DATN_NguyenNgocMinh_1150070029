@@ -734,6 +734,10 @@ export default function App() {
       timestamp: new Date().toLocaleTimeString(),
     };
     setDlpExceptions([req, ...dlpExceptions]);
+    if (channel === 'Tin nhắn') {
+      setChatInput('');
+      setSendBlockedNotice(null);
+    }
     alert('Đã gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên.');
   };
 
