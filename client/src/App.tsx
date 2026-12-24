@@ -46,6 +46,7 @@ interface Message {
   authTag: string;
   iv: string;
   timestamp: string;
+  createdAtMs?: number;
 }
 
 // Kiểu dữ liệu email
@@ -204,8 +205,8 @@ export default function App() {
     }
   }, [isAuthenticated, currentUser]);
 
-  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban
-  const dynamicContacts: Contact[] = [
+  // Danh bạ tự động đồng bộ từ danh sách tài khoản hệ thống (trừ chính mình) + Nhóm phòng ban, sắp xếp theo tin nhắn mới nhất
+  const baseContacts: Contact[] = [
     ...accounts
       .filter((a) => a.email !== currentUser.email && !a.isLocked)
       .map((a) => ({
@@ -222,6 +223,31 @@ export default function App() {
       isGroup: true,
     },
   ];
+
+  const getContactMessages = (contactId: string) =>
+    messages.filter((m) =>
+      contactId === 'group-security'
+        ? m.contactId === 'group-security'
+        : (m.senderEmail === currentUser.email && m.receiverEmail === contactId) ||
+          (m.senderEmail === contactId && m.receiverEmail === currentUser.email)
+    );
+
+  const getUnreadCount = (contactId: string) => {
+    const lastRead = readChatsByUser[`${currentUser.email}:${contactId}`] || 0;
+    return getContactMessages(contactId).filter(
+      (m) => m.senderEmail && m.senderEmail !== currentUser.email && (m.createdAtMs || 0) > lastRead
+    ).length;
+  };
+
+  const totalUnreadChats = baseContacts.reduce((sum, c) => sum + getUnreadCount(c.id), 0);
+
+  const dynamicContacts: Contact[] = [...baseContacts].sort((a, b) => {
+    const aMsgs = getContactMessages(a.id);
+    const bMsgs = getContactMessages(b.id);
+    const aLast = aMsgs.length > 0 ? aMsgs[aMsgs.length - 1].createdAtMs || 0 : 0;
+    const bLast = bMsgs.length > 0 ? bMsgs[bMsgs.length - 1].createdAtMs || 0 : 0;
+    return bLast - aLast;
+  });
   const [newAccName, setNewAccName] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
   const [newAccPassword, setNewAccPassword] = useState('');
@@ -254,6 +280,21 @@ export default function App() {
   // Trạng thái Chat
   const [chatInput, setChatInput] = useState('');
   const [chatSearch, setChatSearch] = useState('');
+  const [readChatsByUser, setReadChatsByUser] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem('datn_read_chats');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('datn_read_chats', JSON.stringify(readChatsByUser));
+    } catch {
+      // ignore storage errors
+    }
+  }, [readChatsByUser]);
   const [dlpWarning, setDlpWarning] = useState<string[]>([]);
   const [sendBlockedNotice, setSendBlockedNotice] = useState<string | null>(null);
   const [dlpExceptions, setDlpExceptions] = useState<DlpExceptionRequest[]>([]);
@@ -469,6 +510,7 @@ export default function App() {
       authTag: Math.random().toString(16).substring(2, 18),
       iv: Math.random().toString(16).substring(2, 14),
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      createdAtMs: Date.now(),
     };
 
     setMessages([...messages, newMsg]);
@@ -1055,6 +1097,11 @@ export default function App() {
         >
           <MessageSquare className="w-4 h-4" />
           <span>Tin nhắn</span>
+          {totalUnreadChats > 0 && (
+            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-red-500 text-white font-bold">
+              {totalUnreadChats}
+            </span>
+          )}
         </button>
 
         <button
@@ -1124,12 +1171,17 @@ export default function App() {
               <div className="space-y-2 flex-1">
                 {dynamicContacts.map((c) => {
                   const isSelected = selectedContact.id === c.id;
+                  const unread = getUnreadCount(c.id);
                   return (
                     <div
                       key={c.id}
                       onClick={() => {
                         setSelectedContact(c);
                         setSendBlockedNotice(null);
+                        setReadChatsByUser((prev) => ({
+                          ...prev,
+                          [`${currentUser.email}:${c.id}`]: Date.now(),
+                        }));
                       }}
                       className={`p-3 rounded-lg cursor-pointer transition ${
                         isSelected
@@ -1139,11 +1191,18 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between">
                         <p className="text-sm font-semibold">{c.name}</p>
-                        <span
-                          className={`w-2 h-2 rounded-full ${
-                            c.online ? 'bg-emerald-500' : 'bg-slate-600'
-                          }`}
-                        />
+                        <div className="flex items-center space-x-1.5">
+                          {unread > 0 && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded-full bg-red-500 text-white font-bold">
+                              {unread}
+                            </span>
+                          )}
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              c.online ? 'bg-emerald-500' : 'bg-slate-600'
+                            }`}
+                          />
+                        </div>
                       </div>
                       <p className="text-xs text-slate-400 mt-0.5">{c.department}</p>
                       <p className="text-[11px] text-slate-400 mt-1">
