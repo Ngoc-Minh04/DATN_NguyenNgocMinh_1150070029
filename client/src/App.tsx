@@ -74,6 +74,7 @@ interface DlpExceptionRequest {
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   timestamp: string;
+  recipientId?: string;
 }
 
 // Kiểu dữ liệu Audit Log
@@ -723,7 +724,7 @@ export default function App() {
 
   // Gửi yêu cầu phê duyệt ngoại lệ DLP
   // M6.01 [Web] Gửi yêu cầu phê duyệt ngoại lệ DLP tới Quản trị viên
-  const handleRequestDlpException = (channel: 'Tin nhắn' | 'Hộp thư', content: string, reason: string) => {
+  const handleRequestDlpException = (channel: 'Tin nhắn' | 'Hộp thư', content: string, reason: string, recipientId?: string) => {
     const req: DlpExceptionRequest = {
       id: `EXC-${dlpExceptions.length + 1}`,
       channel,
@@ -732,6 +733,7 @@ export default function App() {
       reason,
       status: 'PENDING',
       timestamp: new Date().toLocaleTimeString(),
+      recipientId,
     };
     setDlpExceptions([req, ...dlpExceptions]);
     if (channel === 'Tin nhắn') {
@@ -750,12 +752,13 @@ export default function App() {
     );
     if (decision === 'APPROVED' && targetExc && targetExc.channel === 'Tin nhắn') {
       const approvedText = `[Đã duyệt ngoại lệ DLP] ${targetExc.content}`;
+      const targetRecipient = targetExc.recipientId || selectedContact.id;
       const approvedMsg: Message = {
         id: `msg-exc-${Date.now()}`,
-        contactId: selectedContact.id,
+        contactId: targetRecipient,
         sender: currentUser?.fullName || 'Nguyễn Ngọc Minh',
         senderEmail: currentUser?.email || 'nguyen.minh@internal.vn',
-        receiverEmail: selectedContact.id,
+        receiverEmail: targetRecipient,
         role: 'sent',
         plainText: approvedText,
         cipherText: btoa(unescape(encodeURIComponent(approvedText))).slice(0, 32) + '...',
@@ -1370,7 +1373,7 @@ export default function App() {
                     <p className="font-semibold text-red-300 mb-0.5">Không thể gửi tin nhắn</p>
                     <p className="leading-relaxed">{sendBlockedNotice}</p>
                     <button
-                      onClick={() => handleRequestDlpException('Tin nhắn', chatInput, sendBlockedNotice)}
+                      onClick={() => handleRequestDlpException('Tin nhắn', chatInput, sendBlockedNotice, selectedContact.id)}
                       className="mt-1.5 text-[11px] text-amber-300 hover:underline font-semibold"
                     >
                       Xin phê duyệt ngoại lệ gửi nội dung này
