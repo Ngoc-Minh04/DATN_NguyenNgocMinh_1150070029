@@ -237,8 +237,8 @@ export default function App() {
   const [editAccRole, setEditAccRole] = useState<'USER' | 'ADMIN'>('USER');
   const [editAccPassword, setEditAccPassword] = useState('');
   const [loginStep, setLoginStep] = useState<'credentials' | 'otp'>('credentials');
-  const [loginEmail, setLoginEmail] = useState('nguyen.minh@internal.vn');
-  const [loginPassword, setLoginPassword] = useState('Admin@2026');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginOtp, setLoginOtp] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
   const [failedAttemptsByEmail, setFailedAttemptsByEmail] = useState<Record<string, number>>({});
@@ -710,6 +710,8 @@ export default function App() {
   const handleLogout = () => {
     setIsAuthenticated(false);
     setLoginStep('credentials');
+    setLoginEmail('');
+    setLoginPassword('');
     setLoginOtp('');
     setLoginError(null);
     const logoutAudit: AuditItem = {
