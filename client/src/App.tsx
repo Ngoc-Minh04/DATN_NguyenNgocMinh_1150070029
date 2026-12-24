@@ -1576,6 +1576,16 @@ export default function App() {
                   <p>
                     <strong className="text-slate-400">Đến:</strong> {selectedEmail.recipient}
                   </p>
+                  {selectedEmail.cc && (
+                    <p>
+                      <strong className="text-slate-400">CC:</strong> {selectedEmail.cc}
+                    </p>
+                  )}
+                  {selectedEmail.bcc && selectedEmail.sender === currentUser.email && (
+                    <p>
+                      <strong className="text-slate-400">BCC:</strong> {selectedEmail.bcc}
+                    </p>
+                  )}
                 </div>
 
                 {/* Khối Chi tiết xác thực (người xem chủ động mở) */}
