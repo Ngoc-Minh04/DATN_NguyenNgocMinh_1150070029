@@ -280,7 +280,7 @@ export default function App() {
         id: a.email,
         name: a.fullName,
         department: a.department,
-        online: true,
+        online: false,
       })),
     {
       id: 'group-security',
