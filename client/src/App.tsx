@@ -1205,7 +1205,22 @@ export default function App() {
                 Danh bạ
               </h2>
               <div className="space-y-2 flex-1">
-                {dynamicContacts.map((c) => {
+                {[...dynamicContacts]
+                  .sort((a, b) => {
+                    const lastIdx = (cid: string) => {
+                      for (let i = messages.length - 1; i >= 0; i--) {
+                        const m = messages[i];
+                        const match = cid === 'group-security'
+                          ? m.contactId === 'group-security'
+                          : (m.senderEmail === currentUser.email && m.receiverEmail === cid) ||
+                            (m.senderEmail === cid && m.receiverEmail === currentUser.email);
+                        if (match) return i;
+                      }
+                      return -1;
+                    };
+                    return lastIdx(b.id) - lastIdx(a.id);
+                  })
+                  .map((c) => {
                   const isSelected = selectedContact.id === c.id;
                   const unread = getUnreadCount(c.id);
                   return (
